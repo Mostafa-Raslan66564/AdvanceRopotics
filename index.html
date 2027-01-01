@@ -1,968 +1,268 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8fafc">
-  <title>مخطط توصيل Arduino Uno | الروبوتات</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --page: #f5f7fb;
-      --surface: #fff;
-      --surface-soft: #f8fafc;
-      --ink: #14213d;
-      --muted: #64748b;
-      --line: #dbe3ee;
-      --blue: #2563eb;
-      --blue-soft: #eff6ff;
-      --green: #15803d;
-      --amber: #b45309;
-      --red: #b91c1c;
-      --shadow: 0 12px 35px rgba(15, 23, 42, .07);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--page);
-      color: var(--ink);
-      font-family: Tahoma, Arial, sans-serif;
-      line-height: 1.65;
-    }
-    button, input, select { font: inherit; }
-    button, select, input[type="range"] { cursor: pointer; }
-    button:focus-visible, select:focus-visible, input:focus-visible, .svg-frame:focus-visible {
-      outline: 3px solid #93c5fd;
-      outline-offset: 2px;
-    }
-    .page { width: min(1440px, 100% - 32px); margin: 0 auto; padding: 28px 0 48px; }
-    .hero {
-      display: flex; justify-content: space-between; align-items: center; gap: 18px;
-      padding: 22px 26px; border: 1px solid var(--line); border-radius: 20px;
-      background: linear-gradient(120deg, #fff 45%, #eff6ff);
-      box-shadow: var(--shadow);
-    }
-    .hero h1 { margin: 0 0 4px; font-size: clamp(1.35rem, 3vw, 2rem); letter-spacing: -.03em; }
-    .hero p { margin: 0; color: var(--muted); }
-    .hero-mark { display: grid; place-items: center; flex: 0 0 58px; height: 58px; border-radius: 17px; background: #dbeafe; font-size: 1.8rem; }
-    .hero-copy { flex: 1; }
-    .hero-badge { padding: 7px 12px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: .8rem; font-weight: 800; white-space: nowrap; }
-    .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 16px 2px; scrollbar-width: thin; }
-    .tab {
-      flex: 0 0 auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
-      color: #334155; padding: 10px 14px; font-weight: 700; transition: .18s ease;
-    }
-    .tab:hover { border-color: #93c5fd; background: var(--blue-soft); }
-    .tab.active { border-color: var(--blue); background: var(--blue); color: #fff; box-shadow: 0 5px 14px #2563eb33; }
-    .layout { display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
-    .card { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); }
-    .settings { padding: 19px; }
-    .section-title { margin: 0 0 12px; font-size: 1rem; }
-    .component-heading { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
-    .component-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 auto; border-radius: 14px; background: var(--blue-soft); font-size: 1.45rem; }
-    .component-heading h2 { margin: 0; font-size: 1.08rem; }
-    .component-heading p { margin: 1px 0 0; color: var(--muted); font-size: .8rem; }
-    .field { display: grid; gap: 5px; margin: 13px 0; }
-    .field label, .field-title { font-size: .83rem; font-weight: 700; }
-    .field select, .field input[type="number"] {
-      width: 100%; min-height: 42px; border: 1px solid var(--line); border-radius: 10px;
-      background: var(--surface-soft); color: var(--ink); padding: 7px 10px;
-    }
-    .field input[type="range"] { width: 100%; accent-color: var(--blue); }
-    .field output { color: var(--blue); font-size: .88rem; font-weight: 800; }
-    .hint { margin: 8px 0; padding: 10px 11px; border: 1px solid #bfdbfe; border-radius: 11px; background: #eff6ff; color: #1e3a8a; font-size: .79rem; }
-    .hint.warning { border-color: #fed7aa; background: #fff7ed; color: #9a3412; }
-    .inline-check { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: .82rem; }
-    .inline-check input { width: 17px; height: 17px; accent-color: var(--blue); }
-    .rule { border: 0; border-top: 1px solid var(--line); margin: 17px 0; }
-    .sim-box { padding: 13px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-soft); }
-    .sim-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .status { padding: 4px 10px; border-radius: 999px; font-size: .77rem; font-weight: 800; white-space: nowrap; }
-    .status.safe { background: #dcfce7; color: #166534; }
-    .status.warning { background: #fef3c7; color: #92400e; }
-    .status.danger { background: #fee2e2; color: #991b1b; }
-    .threshold-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .threshold-row input[type="number"] { width: 88px; min-height: 34px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
-    .action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
-    .btn { border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); padding: 8px 11px; font-weight: 700; }
-    .btn.primary { border-color: var(--blue); background: var(--blue); color: white; }
-    .btn:hover { filter: brightness(.97); }
-    .visual { min-width: 0; overflow: hidden; }
-    .visual-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px 10px; }
-    .visual-head h2 { margin: 0; font-size: 1rem; }
-    .visual-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-    .legend { display: flex; flex-wrap: wrap; gap: 10px 15px; padding: 3px 18px 12px; color: #475569; font-size: .76rem; }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-    .swatch { display: inline-block; width: 19px; height: 4px; border-radius: 3px; }
-    .svg-scroll { overflow: auto; border-top: 1px solid #edf1f6; background: linear-gradient(#fff, #fbfdff); }
-    #diagram { display: block; width: 100%; min-width: 760px; height: auto; }
-    .diagram-hint { margin: 0; padding: 10px 17px 15px; color: var(--muted); font-size: .77rem; }
-    .wire-info { min-height: 29px; margin: 0 18px 14px; padding: 5px 9px; border-radius: 8px; background: #f1f5f9; color: #475569; font-size: .78rem; }
-    .below { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
-    .info-card, .code-card { padding: 17px 19px; }
-    .info-card h2, .code-card h2 { margin: 0 0 8px; font-size: 1rem; }
-    #connection-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
-    #connection-list li { display: flex; gap: 9px; align-items: flex-start; color: #334155; font-size: .81rem; }
-    .connection-dot { width: 10px; height: 10px; flex: 0 0 10px; margin-top: 6px; border-radius: 50%; }
-    .code-card { min-width: 0; }
-    .code-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    pre { max-height: 430px; overflow: auto; margin: 10px 0 0; padding: 15px; border-radius: 12px; background: #0f172a; color: #dbeafe; direction: ltr; text-align: left; white-space: pre; tab-size: 2; }
-    code { font: 12.8px/1.7 Consolas, "Courier New", monospace; }
-    .footer-note { margin: 15px 2px 0; color: var(--muted); font-size: .76rem; }
-    .toast { position: fixed; z-index: 5; inset-inline-start: 20px; bottom: 20px; max-width: min(440px, calc(100vw - 40px)); padding: 10px 14px; border-radius: 12px; background: #0f172a; color: #fff; box-shadow: var(--shadow); opacity: 0; transform: translateY(10px); pointer-events: none; transition: .2s ease; }
-    .toast.show { opacity: 1; transform: translateY(0); }
-    .board { fill: url(#uno-blue); stroke: #07509b; stroke-width: 4; }
-    .board-detail { fill: #202a39; stroke: #0f172a; stroke-width: 2; }
-    .board-silk { fill: #f8fafc; font: 700 15px Tahoma, Arial, sans-serif; }
-    .board-sub { fill: #e0f2fe; font: 12px Tahoma, Arial, sans-serif; }
-    .header-strip { fill: #111827; stroke: #020617; stroke-width: 2; }
-    .header-hole { fill: #030712; stroke: #64748b; stroke-width: 1; }
-    .board-label { fill: #eff6ff; font: 700 11px Tahoma, Arial, sans-serif; letter-spacing: .4px; }
-    .board-tiny { fill: #dbeafe; font: 10px Tahoma, Arial, sans-serif; }
-    .usb-metal { fill: url(#metal); stroke: #475569; stroke-width: 3; }
-    .jack-black { fill: #111827; stroke: #020617; stroke-width: 3; }
-    .board-led { fill: #ef4444; stroke: #fecaca; stroke-width: 2; }
-    .pin-hit { cursor: pointer; }
-    .pin-hit circle { fill: #050914; stroke: #94a3b8; stroke-width: 2; }
-    .pin-hit.digital circle { fill: #050914; stroke: #cbd5e1; }
-    .pin-hit.power circle { fill: #050914; stroke: #cbd5e1; }
-    .pin-hit text { fill: #0f172a; font: 700 11px Tahoma, Arial, sans-serif; }
-    .pin-hit.selected circle { stroke: #f97316; stroke-width: 4; filter: drop-shadow(0 0 4px #fdba74); }
-    .pin-hit:hover circle, .pin-hit:focus circle { stroke: #f97316; stroke-width: 4; }
-    .wire { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: .88; cursor: help; }
-    .wire:hover, .wire:focus { stroke-width: 7; opacity: 1; }
-    .wire-label { fill: #334155; font: 700 10px Tahoma, Arial, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
-    .hide-labels .wire-label { display: none; }
-    .component-body { fill: url(#plastic); stroke: #64748b; stroke-width: 3; filter: url(#part-shadow); }
-    .metal-body { fill: url(#can-metal); stroke: #64748b; stroke-width: 2.5; filter: url(#part-shadow); }
-    .metal-rim { fill: none; stroke: #f8fafc; stroke-opacity: .85; stroke-width: 3; }
-    .lead { fill: none; stroke: url(#lead-metal); stroke-width: 6; stroke-linecap: round; }
-    .lead-hit { cursor: pointer; }
-    .lead-hit .lead-tip { fill: #cbd5e1; stroke: #334155; stroke-width: 2; }
-    .lead-hit:hover .lead-tip, .lead-hit:focus .lead-tip { fill: #fdba74; stroke: #ea580c; stroke-width: 3; }
-    .lead-name { fill: #0f172a; font: 700 10px Tahoma, Arial, sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
-    .wire-metal { fill: none; stroke: url(#lead-metal); stroke-width: 7; stroke-linecap: round; }
-    .sensor-screen { fill: #2563eb; stroke: #1e40af; stroke-width: 3; }
-    .wire-label { font-size: 11px; }
-    .component-dark { fill: #1e293b; stroke: #0f172a; stroke-width: 2; }
-    .component-label { fill: #0f172a; font: 700 13px Tahoma, Arial, sans-serif; }
-    .component-small { fill: #475569; font: 11px Tahoma, Arial, sans-serif; }
-    .terminal { fill: #fff; stroke: #475569; stroke-width: 3; }
-    .terminal-tag { fill: #1e293b; font: 700 10px Tahoma, Arial, sans-serif; }
-    .svg-frame { border: 0; }
-    .alert-pulse { animation: pulse .28s ease-in-out 3 alternate; }
-    @keyframes pulse { from { filter: none; } to { filter: drop-shadow(0 0 9px #ef4444); } }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-      .settings { order: 2; }
-      .visual { order: 1; }
-      .below { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 560px) {
-      .page { width: min(100% - 20px, 1440px); padding-top: 12px; }
-      .hero { padding: 16px; border-radius: 15px; align-items: flex-start; }
-      .hero-mark { width: 44px; height: 44px; flex-basis: 44px; font-size: 1.35rem; }
-      .hero-badge { display: none; }
-      .settings, .info-card, .code-card { padding: 14px; }
-      .visual-head { padding-inline: 14px; }
-      .legend { padding-inline: 14px; }
-      #diagram { min-width: 700px; }
-      .code-head { align-items: flex-start; flex-direction: column; }
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Robotics | الروبوتات المتطورة - منصة CSCI445</title>
+    <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
-  <main class="page">
-    <header class="hero">
-      <div class="hero-mark" aria-hidden="true">🔌</div>
-      <div class="hero-copy">
-        <h1>مخطط توصيل تفاعلي للروبوتات</h1>
-        <p>Arduino Uno · محاكاة الإشارات · كود Arduino جاهز للتعديل</p>
-      </div>
-      <span class="hero-badge">وضع فاتح · يعمل دون مكتبات واجهة خارجية</span>
-    </header>
 
-    <nav class="tabs" aria-label="اختيار الحساس أو القطعة">
-      <button class="tab active" type="button" data-part="gas">💨 MQ-2 حساس الغاز</button>
-      <button class="tab" type="button" data-part="dht">🌡️ DHT11 حرارة ورطوبة</button>
-      <button class="tab" type="button" data-part="pir">🚶 PIR حركة</button>
-      <button class="tab" type="button" data-part="ldr">☀️ LDR ضوء</button>
-      <button class="tab" type="button" data-part="ultra">📏 HC-SR04 مسافة</button>
-      <button class="tab" type="button" data-part="actuator">🚨 Buzzer / LED</button>
-    </nav>
+    <!-- مقابض إخفاء/إظهار اللوحات (اختصار: M للقائمة، P للوحة التحكم) -->
+    <button class="edge-handle" id="toggle-left-btn" onclick="toggleLeftPanel()"
+        data-tip="إخفاء / إظهار لوحة التحكم (P)" aria-label="إخفاء أو إظهار لوحة التحكم" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"
+            stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+        </svg>
+    </button>
+    <button class="edge-handle" id="toggle-right-btn" onclick="toggleRightPanel()" data-tip="إخفاء / إظهار القائمة (M)"
+        aria-label="إخفاء أو إظهار القائمة" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"
+            stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6" />
+        </svg>
+    </button>
 
-    <section class="layout">
-      <aside class="card settings" aria-label="إعدادات ومحاكاة">
-        <div class="component-heading">
-          <span class="component-icon" id="component-icon" aria-hidden="true">💨</span>
-          <div><h2 id="component-title">حساس الغاز MQ-2</h2><p id="component-subtitle">خرج تماثلي خام من 0 إلى 1023</p></div>
+    <div id="splash-screen" onclick="this.style.display='none'" title="اضغط للتخطي">
+        <h1>Advanced Robotics</h1>
+        <p>الروبوتات المتطورة - جاري التحميل...</p>
+        <div class="splash-bar"><span></span></div>
+    </div>
+
+    <aside id="right-sidebar">
+        <div class="brand">🤖 Advanced Robotics<br><span
+                style="font-size: 0.82rem; font-weight: 600; color: var(--text-muted);">الروبوتات المتطورة</span></div>
+
+        <div class="nav-separator">🔌 أدوات الدوائر</div>
+        <div class="nav-group">
+            <button class="nav-btn" id="btn-ix-build" onclick="ixFull('b')">🔌 بناء دائرة كهربائية (ملء الشاشة)</button>
         </div>
+        <div class="nav-separator">المكونات والحساسات الأساسية</div>
+        <div class="nav-group">
+            <button class="nav-btn active" id="btn-display"
+                onclick="switchProject(currentProject === 'shift-reg' ? 'shift-reg' : 'segment')">🔢 شاشة 7-Segment +
+                مسجل الإزاحة
+                (74HC595)</button>
+            <button class="nav-btn" id="btn-lcd" onclick="switchProject('lcd')">📟 شاشة LCD 16x2 (مع I2C / بدون
+                I2C)</button>
+            <button class="nav-btn" id="btn-servo" onclick="switchProject('servo')">محرك السيرفو المستقل</button>
+            <button class="nav-btn" id="btn-ldr" onclick="switchProject('ldr')">مستشعر الضوء (LDR)</button>
+            <button class="nav-btn" id="btn-mq2" onclick="switchProject('mq2')">☁️ مستشعر الغاز MQ-2</button>
+            <button class="nav-btn" id="btn-dht" onclick="switchProject('dht')">مستشعر الحرارة والرطوبة</button>
+            <button class="nav-btn" id="btn-ultra" onclick="switchProject('ultra')">مستشعر المسافة اللحظي</button>
+            <button class="nav-btn" id="btn-pir" onclick="switchProject('pir')">مستشعر الحركة (PIR)</button>
+            <button class="nav-btn" id="btn-buzzer"
+                onclick="switchProject(currentProject === 'serial-input' ? 'serial-input' : 'buzzer')">🔔 الزمور (نغمات
+                / أوامر نصية)</button>
+            <button class="nav-btn" id="btn-led" onclick="switchProject('led')">تأثير التنفس الضوئي</button>
+            <button class="nav-btn" id="btn-rgb" onclick="switchProject('rgb')">صمام الألوان (RGB LED)</button>
+            <button class="nav-btn" id="btn-button" onclick="switchProject('button')">منطق الإشارة النبضية</button>
+            <button class="nav-btn" id="btn-serial-input" style="display:none"
+                onclick="switchProject('serial-input')">📥 التحكم بالزمور
+                والأوامر النصية</button>
+            <button class="nav-btn" id="btn-pure-random" onclick="switchProject('pure-random')">🎲 التوليد والمسح
+                العشوائي</button>
+            <button class="nav-btn" id="btn-keypad" onclick="switchProject('keypad')">🔢 لوحة الأرقام 4×4
+                (Keypad)</button>
+            <button class="nav-btn" id="btn-merge" onclick="switchProject('merge')">🧩 دمج القطع في كود واحد</button>
+            <button class="nav-btn" id="btn-link" onclick="switchProject('link')">🔗 ربط القطع (مصدر ← مخرج)</button>
+        </div>
+        <div class="nav-separator">🤖 الروبوت والمحركات</div>
+        <div class="nav-group">
+            <button class="nav-btn" id="btn-gear" onclick="switchProject('gear')">⚙️ محرك التروس + L293D</button>
+            <button class="nav-btn" id="btn-gear-ultra" onclick="switchProject('gear-ultra')">🚗 روبوت تجنب العوائق (Ultrasonic)</button>
+            <button class="nav-btn" id="btn-irobs" onclick="switchProject('irobs')">🔴 مستشعر العقبات IR</button>
+            <button class="nav-btn" id="btn-ir-remote" onclick="switchProject('ir-remote')">📡 ريموت IR (IRremote)</button>
+            <button class="nav-btn" id="btn-robot-move" onclick="switchProject('robot-move')">🕹️ حركة الروبوت (F B L R S)</button>
+            <button class="nav-btn" id="btn-circuit" onclick="switchProject('circuit')">🔌 مولّد مخطط التوصيل</button>
+        </div>
+    </aside>
 
-        <div id="variant-controls">
-          <div class="field">
-            <span class="field-title">نوع حساس MQ-2</span>
-            <div class="action-row">
-              <button class="btn primary" type="button" data-variant="module">وحدة 4 أرجل</button>
-              <button class="btn" type="button" data-variant="bare">الحساس الخام 6 أرجل</button>
+    <div class="sticky-control-panel" id="left-panel">
+        <button class="theme-toggle-btn" onclick="toggleTheme()" id="theme-btn">🌙 تحويل للوضع الليلي</button>
+        <div class="lang-row">
+            <button class="theme-toggle-btn" id="lang-btn" data-notr onclick="toggleLang()">🌐 English</button>
+            <button class="theme-toggle-btn" id="cmd-btn" onclick="openPalette()">⌘ الأوامر</button>
+        </div>
+        <div id="panel-title" style="font-weight: 800; font-size: 0.9rem; text-align: center; color: var(--accent);">🛠️
+            لوحة تحكم المشروع</div>
+
+        <button class="panel-btn master" onclick="copyFullCode()">
+            <span>نسخ الكود كاملاً (Copy All)</span>
+        </button>
+
+        <button class="panel-btn share" onclick="shareFullCode()">
+            <span>🔗 إرسال مباشر إلى التطبيقات</span>
+        </button>
+
+        <div id="dynamic-inputs" class="config-box"></div>
+    </div>
+
+    <main id="main-content">
+        <div class="header-card">
+            <div class="header-top">
+                <img id="header-img" class="header-img" src="" alt="صورة المكوّن" style="display:none;">
+                <div class="header-text">
+                    <h1 id="project-title">Advanced Robotics - الروبوتات المتطورة</h1>
+                    <div id="project-note" class="project-note">جاري تحميل البيانات...</div>
+                </div>
             </div>
-          </div>
-        </div>
-        <div id="pin-controls"></div>
-        <div id="gas-warning" class="hint warning">
-          قراءة MQ-2 تماثلية خام وليست ppm معايرة. شغّل الوحدة واتركها تسخن حسب توصية الشركة المصنّعة قبل الاعتماد على القياس.
-        </div>
-        <div id="raw-pin-note" class="hint warning" hidden>
-          الحساس الخام ستة أطراف: A1 وA2 قطبا مجموعة A، وB1 وB2 قطبا مجموعة B، وH1/H2 للسخان. التوصيل المرسوم يربط A1/A2 بـ5V، وH1 بـ5V وH2 بـGND، ويجمع B1/B2 عند خرج القياس مع مقاومة حمل 10kΩ إلى GND. طرفا السخان غير قطبيين؛ لا تفترض ترتيب الأرجل أو تعكس تغذية مجموعتي A/B عشوائياً، وتحقق من ورقة بيانات طرازك.
-        </div>
-        <div id="part-note" class="hint" hidden></div>
-
-        <div id="alarm-controls">
-          <div class="field">
-            <label for="alarm-output">مخرج التنبيه الاختياري</label>
-            <select id="alarm-output">
-              <option value="buzzer">Buzzer — زمور</option>
-              <option value="led">LED — مؤشر ضوئي</option>
-              <option value="none">بدون مخرج إضافي</option>
-            </select>
-          </div>
+            <div class="mode-bar" id="mode-bar">
+                <div class="mode-group" id="mode-type-group">
+                    <span class="mode-label">نوع الشاشة:</span>
+                    <div class="seg-control" id="mode-type"></div>
+                </div>
+                <div class="mode-group">
+                    <span class="mode-label">طريقة التوصيل:</span>
+                    <div class="seg-control" id="mode-method"></div>
+                </div>
+                <div class="mode-group">
+                    <span class="mode-label">صيغة الأرقام:</span>
+                    <div class="seg-control" id="mode-fmt"></div>
+                </div>
+                <div class="mode-group">
+                    <span class="mode-label" id="mode-count-label">العدد:</span>
+                    <div class="seg-control" id="mode-count"></div>
+                </div>
+            </div>
         </div>
 
-        <hr class="rule">
-        <section class="sim-box" aria-label="محاكي قراءة الحساس">
-          <div class="sim-top">
-            <strong>محاكاة القراءة</strong>
-            <span class="status safe" id="status-badge" aria-live="polite">آمن</span>
-          </div>
-          <div class="field">
-            <div class="threshold-row"><label id="reading-label" for="reading-slider">قراءة الغاز الخام</label><output id="reading-value" for="reading-slider">250</output></div>
-            <input id="reading-slider" type="range" min="0" max="1023" step="1" value="250">
-          </div>
-          <div class="field">
-            <div class="threshold-row"><label id="threshold-label" for="threshold-input">عتبة التحذير</label><input id="threshold-input" type="number" min="0" max="1023" value="450"></div>
-          </div>
-          <div class="field" id="danger-control">
-            <div class="threshold-row"><label for="danger-input">عتبة الخطر</label><input id="danger-input" type="number" min="0" max="1023" value="700"></div>
-          </div>
-          <div class="action-row">
-            <button class="btn primary" id="test-alarm" type="button">جرّب الإنذار</button>
-            <button class="btn" id="mute-toggle" type="button" aria-pressed="false">🔊 كتم الصوت</button>
-          </div>
+        <div class="wiring-container" id="wiring-block">
+            <div class="wiring-card" id="wiring-guide">
+                <h4>⚙️ دليل التوصيل الحرفي والرمزي الشامل (مخططك الهندسي):</h4>
+                <ul id="wiring-list"></ul>
+            </div>
+            <div class="image-card" id="image-block">
+                <img id="project-image" src="" alt="مخطط التوصيل">
+            </div>
+        </div>
+
+        <div class="diagram-card" id="diagram-block" style="display:none;">
+            <div class="diagram-btns">
+                <button class="diagram-btn active" id="dg-btn-1" onclick="showDiagram(1)">📐 مخطط التوصيل</button>
+                <button class="diagram-btn" id="dg-btn-2" onclick="showDiagram(2)">🔍 الأرجل</button>
+            </div>
+            <div id="diagram-view"></div>
+            <div id="diagram-note"></div>
+            <div id="dg-tip"></div>
+        </div>
+
+        <section class="diagram-card mq2-card" id="mq2-diagram-card" style="display:none;" aria-labelledby="mq2-diagram-title">
+            <h2 id="mq2-diagram-title">🔌 مخطط توصيل مستشعر الغاز MQ-2</h2>
+            <p class="mq2-help" id="mq2-help">اختر وظيفة التعيين من لوحة التحكم، ثم اضغط على رجل في لوحة Arduino لتعيينها. مرّر المؤشر أو استخدم Tab للتركيز على الأسلاك لقراءة تفاصيلها.</p>
+            <div id="mq2-diagram" class="mq2-diagram"></div>
+            <div id="mq2-wire-info" class="mq2-wire-info" aria-live="polite">مرّر المؤشر أو ركّز على أي سلك لمعرفة تفاصيل التوصيل.</div>
+            <div class="mq2-safety" role="note">⚠️ قراءة ADC الخام غير معايرة وليست ppm. تحقّق من تيار تسخين الحساس ومقاومة الحمل 10kΩ قبل التشغيل، ووفر تغذية مناسبة لسخان MQ-2.</div>
         </section>
-      </aside>
 
-      <section class="card visual" aria-labelledby="diagram-heading">
-        <div class="visual-head">
-          <h2 id="diagram-heading">Arduino Uno — مخطط التوصيل</h2>
-          <div class="visual-actions">
-            <button class="btn" id="labels-toggle" type="button" aria-pressed="true">إخفاء تسميات الأسلاك</button>
-          </div>
+        <div class="diagram-card" id="steps-block" style="display:none;">
+            <div style="font-weight:800; font-size:1.05rem; margin-bottom:6px;">📋 دليل التوصيل بالترتيب خطوة بخطوة
+            </div>
+            <div style="font-size:0.85rem; color: var(--text-muted);"><span class="st-ok">✅ وصّل</span> &nbsp;|&nbsp;
+                <span class="st-no">❌ لا توصّل</span> &nbsp;|&nbsp; اضغط على السطر لتضيء الوصلة في الرسم
+            </div>
+            <div id="steps-progress"></div>
+            <div id="steps-view"></div>
         </div>
-        <div class="legend" aria-label="دليل ألوان الأسلاك">
-          <span class="legend-item"><i class="swatch" style="background:#dc2626"></i>5V</span>
-          <span class="legend-item"><i class="swatch" style="background:#334155"></i>GND</span>
-          <span class="legend-item"><i class="swatch" style="background:#ca8a04"></i>إشارة تماثلية</span>
-          <span class="legend-item"><i class="swatch" style="background:#2563eb"></i>إشارة رقمية</span>
+
+        <div class="diagram-card" id="pattern-block" style="display:none;">
+            <div style="font-weight:800; font-size:1.05rem; margin-bottom:6px;">🧮 جدول الأنماط الجاهزة — اضغط على أي
+                قيمة لنسخها</div>
+            <div id="pat-note" style="font-size:0.85rem; color: var(--text-muted); margin-bottom:8px;"></div>
+            <div id="pat-view"></div>
         </div>
-        <div class="svg-scroll" id="svg-frame" tabindex="0" aria-label="مخطط SVG تفاعلي؛ اختر منفذاً من اللوحة لتعيينه">
-          <svg id="diagram" viewBox="0 0 1080 650" role="img" aria-labelledby="svg-title svg-desc">
-            <title id="svg-title">مخطط Arduino Uno والحساس المختار</title>
-            <desc id="svg-desc">منافذ رقمية وتماثلية تفاعلية وأسلاك ملونة تتغير حسب الحساس وإعداداته.</desc>
-            <defs>
-              <filter id="board-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#0f172a" flood-opacity=".2"/></filter>
-              <filter id="part-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#0f172a" flood-opacity=".2"/></filter>
-              <linearGradient id="uno-blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1689cf"/><stop offset=".55" stop-color="#0875ba"/><stop offset="1" stop-color="#075ca0"/></linearGradient>
-              <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f8fafc"/><stop offset=".3" stop-color="#94a3b8"/><stop offset=".6" stop-color="#e2e8f0"/><stop offset="1" stop-color="#64748b"/></linearGradient>
-              <linearGradient id="can-metal" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#64748b"/><stop offset=".2" stop-color="#e2e8f0"/><stop offset=".5" stop-color="#94a3b8"/><stop offset=".8" stop-color="#f8fafc"/><stop offset="1" stop-color="#64748b"/></linearGradient>
-              <linearGradient id="plastic" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
-              <linearGradient id="lead-metal" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#475569"/><stop offset=".45" stop-color="#e2e8f0"/><stop offset="1" stop-color="#64748b"/></linearGradient>
-              <marker id="light-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#eab308"/></marker>
-            </defs>
-            <g id="board-art">
-              <rect class="board" x="35" y="150" width="570" height="310" rx="24" filter="url(#board-shadow)"/>
-              <circle cx="58" cy="173" r="8" fill="#dbeafe" stroke="#07509b" stroke-width="3"/><circle cx="582" cy="173" r="8" fill="#dbeafe" stroke="#07509b" stroke-width="3"/>
-              <circle cx="58" cy="437" r="8" fill="#dbeafe" stroke="#07509b" stroke-width="3"/><circle cx="582" cy="437" r="8" fill="#dbeafe" stroke="#07509b" stroke-width="3"/>
-              <rect class="header-strip" x="60" y="117" width="520" height="29" rx="4"/>
-              <rect class="header-strip" x="205" y="464" width="230" height="29" rx="4"/>
-              <rect class="header-strip" x="452" y="464" width="100" height="29" rx="4"/>
-              <rect class="usb-metal" x="42" y="228" width="112" height="61" rx="8"/>
-              <rect x="51" y="237" width="92" height="42" rx="4" fill="#64748b" stroke="#f8fafc" stroke-width="2"/>
-              <path d="M58 244h78v28H58z" fill="#334155"/><path d="M65 251h64v14H65z" fill="#0f172a"/>
-              <text class="board-tiny" x="98" y="306" text-anchor="middle">USB</text>
-              <rect class="jack-black" x="49" y="323" width="72" height="75" rx="12"/>
-              <circle cx="85" cy="360" r="19" fill="#020617" stroke="#64748b" stroke-width="4"/>
-              <circle cx="85" cy="360" r="8" fill="#475569"/>
-              <text class="board-tiny" x="85" y="414" text-anchor="middle">DC IN</text>
-              <rect class="board-detail" x="200" y="235" width="176" height="122" rx="6"/>
-              <path d="M213 224v-14h18v14m23 0v-14h18v14m23 0v-14h18v14m23 0v-14h18v14m23 0v-14h18v14M213 368v14h18v-14m23 0v14h18v-14m23 0v14h18v-14m23 0v14h18v-14m23 0v14h18v-14" fill="none" stroke="#cbd5e1" stroke-width="5"/>
-              <text class="board-silk" x="288" y="284" text-anchor="middle">ATmega328P</text>
-              <text class="board-tiny" x="288" y="306" text-anchor="middle">UNO R3</text>
-              <rect x="402" y="233" width="104" height="78" rx="5" fill="url(#metal)" stroke="#334155" stroke-width="3"/>
-              <rect x="414" y="242" width="80" height="60" rx="3" fill="#64748b"/>
-              <text class="board-label" x="452" y="273" text-anchor="middle">USB-B</text>
-              <rect x="404" y="328" width="116" height="42" rx="5" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
-              <text class="board-tiny" x="462" y="354" text-anchor="middle">POWER</text>
-              <circle cx="552" cy="198" r="9" fill="#f8fafc" stroke="#1e3a8a" stroke-width="2"/>
-              <circle class="board-led" cx="552" cy="198" r="5"/>
-              <text class="board-tiny" x="567" y="202">ON</text>
-              <circle cx="552" cy="407" r="10" fill="#fef3c7" stroke="#92400e" stroke-width="2"/>
-              <text class="board-tiny" x="549" y="430">RESET</text>
-              <circle cx="530" cy="239" r="7" fill="#fca5a5" stroke="#7f1d1d" stroke-width="2"/>
-              <text class="board-tiny" x="541" y="243">L · 13</text>
-              <text class="board-silk" x="303" y="185" text-anchor="middle">ARDUINO UNO</text>
-              <text class="board-label" x="318" y="170" text-anchor="middle">DIGITAL PWM</text>
-              <text class="board-label" x="321" y="450" text-anchor="middle">ANALOG IN</text>
-              <text class="board-label" x="501" y="450" text-anchor="middle">POWER</text>
-              <text class="board-tiny" x="164" y="334" text-anchor="middle">RESET</text>
-              <circle cx="162" cy="351" r="8" fill="#ef4444" stroke="#fecaca" stroke-width="2"/>
-            </g>
-            <g id="wire-layer"></g>
-            <g id="component-layer"></g>
-            <g id="board-pins"></g>
-          </svg>
+
+        <div class="diagram-card" id="lcd-wiring"></div>
+
+        <div class="diagram-card" id="lcd-studio" style="display:none;"></div>
+
+        <div class="diagram-card" id="kp-studio" style="display:none;"></div>
+
+                <div class="diagram-card" id="circuit-studio" style="display:none;"></div>
+
+        <div class="diagram-card" id="ix-card" style="display:none;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <button class="diagram-btn" id="ix-btn" onclick="ixToggle()">📈 رسم بياني تفاعلي لهذه الوحدة</button>
+                <button class="diagram-btn" onclick="ixFull('1')">⛶ ملء الشاشة</button>
+                <span style="font-size:.82rem;color:var(--text-muted)">مرّر الماوس (أو المس) على أي سلك لتعرف من أين يبدأ وأين ينتهي.</span>
+            </div>
+            <div id="ix-view" style="display:none;margin-top:10px"></div>
         </div>
-        <p class="diagram-hint">مرّر المؤشر على أي سلك لعرض وظيفته، أو انقر على منفذ في اللوحة لتعيينه للحقل المحدد.</p>
-        <p class="wire-info" id="wire-info" role="status" aria-live="polite">اختر حساساً أو مرّر المؤشر على أحد الأسلاك.</p>
-      </section>
-    </section>
 
-    <section class="below">
-      <section class="card info-card">
-        <h2>خطوات التوصيل الحالية</h2>
-        <ul id="connection-list"></ul>
-        <div id="conflict-note" class="hint warning" hidden></div>
-      </section>
-      <section class="card code-card">
-        <div class="code-head">
-          <div><h2>كود Arduino C++</h2><span style="color:var(--muted);font-size:.77rem">يتحدث تلقائياً مع المنفذ والعتبة المختارين.</span></div>
-          <button class="btn primary" id="copy-code" type="button">نسخ الكود</button>
+        <div class="section-title" id="title-global"><span>■</span> المتغيرات والمكتبات العامة (Global Section)</div>
+        <div class="code-wrapper">
+            <div class="floating-copy-box" onclick="copySection('global')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+            </div>
+            <div class="code-container">
+                <pre><code id="code-global"></code></pre>
+            </div>
         </div>
-        <pre><code id="arduino-code" aria-label="كود Arduino المولّد"></code></pre>
-      </section>
-    </section>
-    <p class="footer-note">تنبيه: قيمة MQ-2 المعروضة قراءة ADC خام للمقارنة فقط، وليست قياس ppm معايراً أو بديلاً عن جهاز إنذار معتمد. استخدم مصدر 5V مناسباً لوحدة الحساس.</p>
-  </main>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script>
-    (() => {
-      const analogPins = ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'];
-      const digitalPins = Array.from({ length: 12 }, (_, i) => String(i + 2));
-      const profiles = {
-        gas: { title: 'حساس الغاز MQ-2', subtitle: 'خرج تماثلي خام من 0 إلى 1023', icon: '💨' },
-        dht: { title: 'حساس DHT11', subtitle: 'قراءة درجة الحرارة والرطوبة', icon: '🌡️' },
-        pir: { title: 'حساس الحركة PIR', subtitle: 'خرج رقمي HIGH / LOW', icon: '🚶' },
-        ldr: { title: 'حساس الضوء LDR', subtitle: 'مقسم جهد مع مقاومة 10kΩ', icon: '☀️' },
-        ultra: { title: 'HC-SR04', subtitle: 'قياس المسافة بالسنتيمتر', icon: '📏' },
-        actuator: { title: 'Buzzer / LED', subtitle: 'اختبار مخرج إنذار أو مؤشر', icon: '🚨' }
-      };
-      const state = {
-        part: 'gas', variant: 'bare', gasPin: 'A1', gasDoPin: '2', useDo: false,
-        digitalPin: '2', analogPin: 'A0', trigPin: '9', echoPin: '10',
-        alarmOutput: 'buzzer', alarmPin: '8', outputType: 'buzzer', outputPin: '8',
-        thresholds: { gas: 450, ldr: 650, dht: 30, pir: 1, ultra: 35, actuator: 1 },
-        dangerThreshold: 700,
-        readings: { gas: 250, ldr: 360, dht: 24, pir: 0, ultra: 120, actuator: 0 },
-        muted: false,
-        activeField: 'gasPin', toastTimer: 0
-      };
-      const $ = id => document.getElementById(id);
-      const portName = pin => /^\d+$/.test(String(pin)) ? 'D' + pin : String(pin);
-      const safeNumber = (value, min, max, fallback) => {
-        const number = Number(value);
-        return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
-      };
-      const sensorHasAlarm = () => state.part !== 'actuator' && state.alarmOutput !== 'none';
-      const withAlarmPin = fields => sensorHasAlarm()
-        ? fields.concat([{ key: 'alarmPin', label: state.alarmOutput === 'led' ? 'منفذ LED للتنبيه' : 'منفذ الزمور للتنبيه', type: 'digital' }])
-        : fields;
-      const currentPinFields = () => {
-        if (state.part === 'gas') return withAlarmPin([
-          { key: 'gasPin', label: 'منفذ AO التماثلي', type: 'analog' },
-          ...(state.useDo && state.variant === 'module' ? [{ key: 'gasDoPin', label: 'منفذ DO الرقمي الاختياري', type: 'digital' }] : [])
-        ]);
-        if (state.part === 'dht' || state.part === 'pir') return withAlarmPin([{ key: 'digitalPin', label: state.part === 'dht' ? 'منفذ DATA' : 'منفذ OUT', type: 'digital' }]);
-        if (state.part === 'ldr') return withAlarmPin([{ key: 'analogPin', label: 'منفذ قراءة مقسم الجهد', type: 'analog' }]);
-        if (state.part === 'ultra') return withAlarmPin([
-          { key: 'trigPin', label: 'منفذ Trig', type: 'digital' },
-          { key: 'echoPin', label: 'منفذ Echo', type: 'digital' }
-        ]);
-        if (state.part === 'actuator') return [{ key: 'outputPin', label: state.outputType === 'led' ? 'منفذ LED' : 'منفذ Buzzer', type: 'digital' }];
-        return [];
-      };
-      const selectedSignalPins = () => currentPinFields().map(f => [f.label, portName(state[f.key])]);
+        <div class="section-title" id="title-setup"><span>■</span> متن دالة التهيئة (داخل void setup)</div>
+        <div class="code-wrapper">
+            <div class="floating-copy-box" onclick="copySection('setup')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+            </div>
+            <div class="code-container">
+                <pre><code id="code-setup"></code></pre>
+            </div>
+        </div>
 
-      function showToast(message) {
-        const toast = $('toast');
-        toast.textContent = message;
-        toast.classList.add('show');
-        clearTimeout(state.toastTimer);
-        state.toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
-      }
+        <div class="section-title" id="title-loop"><span>■</span> متن دالة التكرار المستمر (داخل void loop)</div>
+        <div class="code-wrapper">
+            <div class="floating-copy-box" onclick="copySection('loop')">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+            </div>
+            <div class="code-container">
+                <pre><code id="code-loop"></code></pre>
+            </div>
+        </div>
+    
+        <div class="diagram-card" id="ix-build-card" style="margin-top:24px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="diagram-btn" id="ix-build-btn" onclick="ixBuildToggle()">🔌 بناء دائرة كهربائية كاملة</button><button class="diagram-btn" onclick="ixFull('b')">⛶ ملء الشاشة</button></div>
+            <div id="ix-build-view" style="display:none;margin-top:10px"></div>
+        </div>
+        <div id="ix-tip"></div>
+    </main>
 
-      function makeSelect(field, value, options) {
-        const id = 'select-' + field.key;
-        return `<div class="field"><label for="${id}">${field.label}</label><select id="${id}" data-pin-field="${field.key}">${options.map(pin => `<option value="${pin}" ${String(pin) === String(value) ? 'selected' : ''}>${portName(pin)}</option>`).join('')}</select></div>`;
-      }
+    <div id="toast">تم النسخ بنجاح!</div>
 
-      function renderControls() {
-        const fields = currentPinFields();
-        $('pin-controls').innerHTML = fields.map(field => makeSelect(field, state[field.key], field.type === 'analog' ? analogPins : digitalPins)).join('') +
-          (state.part === 'gas' && state.variant === 'module' ? `<label class="inline-check"><input id="use-do" type="checkbox" ${state.useDo ? 'checked' : ''}> استخدام خرج DO الرقمي الاختياري</label>` : '') +
-          (state.part === 'actuator' ? `<div class="field"><label for="output-type">نوع المخرج</label><select id="output-type"><option value="buzzer" ${state.outputType === 'buzzer' ? 'selected' : ''}>Buzzer</option><option value="led" ${state.outputType === 'led' ? 'selected' : ''}>LED</option></select></div>` : '') +
-          (state.part === 'ultra' ? '<p class="hint">يوصل Trig وEcho بمنفذين رقميين مختلفين. انقر المنفذ ثم اختر الحقل من القائمة لتعيينه.</p>' : '');
-        $('variant-controls').hidden = state.part !== 'gas';
-        $('gas-warning').hidden = state.part !== 'gas';
-        $('raw-pin-note').hidden = state.part !== 'gas' || state.variant !== 'bare';
-        $('part-note').hidden = true;
-        $('alarm-controls').hidden = state.part === 'actuator';
-        $('danger-control').hidden = state.part !== 'gas';
-        $('alarm-output').value = state.alarmOutput;
-        $('variant-controls').querySelectorAll('[data-variant]').forEach(button => {
-          button.classList.toggle('active', button.dataset.variant === state.variant);
-          button.classList.toggle('primary', button.dataset.variant === state.variant);
-        });
-        fields.forEach((field, index) => {
-          const select = $('select-' + field.key);
-          if (!select) return;
-          select.addEventListener('focus', () => { state.activeField = field.key; });
-          select.addEventListener('change', () => {
-            state[field.key] = select.value;
-            state.activeField = field.key;
-            render();
-          });
-          if (index === 0 && !fields.some(item => item.key === state.activeField)) state.activeField = field.key;
-        });
-        const doCheck = $('use-do');
-        if (doCheck) doCheck.addEventListener('change', () => {
-          state.useDo = doCheck.checked;
-          if (state.useDo) state.activeField = 'gasDoPin';
-          render();
-        });
-        const outputType = $('output-type');
-        if (outputType) outputType.addEventListener('change', () => {
-          state.outputType = outputType.value;
-          state.outputPin = state.outputType === 'led' ? '6' : '8';
-          render();
-        });
-      }
+    <div id="cmd-overlay">
+        <div class="cmd-box"><input id="cmd-input" type="text" autocomplete="off" spellcheck="false">
+            <div id="cmd-list"></div>
+        </div>
+    </div>
+    <div id="help-overlay">
+        <div class="help-box">
+            <h3 data-notr>⌨️ Shortcuts / الاختصارات</h3>
+            <div id="help-body"></div>
+        </div>
+    </div>
 
-      function boardPinsMarkup() {
-        const pins = [];
-        digitalPins.forEach((pin, i) => {
-          const x = 84 + i * 42;
-          pins.push(`<g class="pin-hit digital" data-pin="${pin}" data-kind="digital" tabindex="0" role="button" aria-label="منفذ D${pin}"><circle class="header-hole" cx="${x}" cy="132" r="9"/><circle cx="${x}" cy="132" r="5"/><text x="${x}" y="107" text-anchor="middle">D${pin}</text></g>`);
-        });
-        analogPins.forEach((pin, i) => {
-          const x = 220 + i * 34;
-          pins.push(`<g class="pin-hit" data-pin="${pin}" data-kind="analog" tabindex="0" role="button" aria-label="منفذ ${pin}"><circle class="header-hole" cx="${x}" cy="478" r="9"/><circle cx="${x}" cy="478" r="5"/><text x="${x}" y="512" text-anchor="middle">${pin}</text></g>`);
-        });
-        [['5V', 470], ['GND', 520]].forEach(([pin, x]) => pins.push(`<g class="pin-hit power" data-pin="${pin}" data-kind="power" tabindex="0" role="button" aria-label="منفذ ${pin}"><circle class="header-hole" cx="${x}" cy="478" r="9"/><circle cx="${x}" cy="478" r="5"/><text x="${x}" y="512" text-anchor="middle">${pin}</text></g>`));
-        return pins.join('');
-      }
+    
 
-      function componentMarkup() {
-        if (state.part === 'gas' && state.variant === 'bare') {
-          return `<g>
-            <text class="component-label" x="850" y="150" text-anchor="middle">MQ-2 · حساس خام بستة أطراف</text>
-            <text class="component-small" x="766" y="176" text-anchor="middle">مجموعة A</text>
-            <text class="component-small" x="930" y="176" text-anchor="middle">مجموعة B</text>
-            <path class="lead" d="M800 215h-28m28 50h-28m28 85h-28m98-135h30m-30 50h30m-30 85h30"/>
-            <ellipse class="metal-body" cx="850" cy="282" rx="50" ry="88"/>
-            <ellipse class="metal-rim" cx="850" cy="282" rx="42" ry="77"/>
-            <ellipse cx="850" cy="207" rx="39" ry="15" fill="url(#metal)" stroke="#64748b" stroke-width="2"/>
-            <ellipse cx="850" cy="207" rx="28" ry="8" fill="#334155"/>
-            <path d="M829 211q21-13 42 0v47q-21 12-42 0z" fill="#475569" stroke="#1e293b" stroke-width="2"/>
-            <path d="M833 222h34m-34 8h34m-34 8h34m-34 8h34m-34 8h34" stroke="#cbd5e1" stroke-width="3"/>
-            <ellipse cx="850" cy="357" rx="34" ry="10" fill="#64748b" opacity=".45"/>
-            ${rawLead(772, 215, 'A1', 'A electrode pin 1; connect with A2 to +5V.')}
-            ${rawLead(772, 265, 'H1', 'Heater pin 1; connect to +5V. Heater polarity is not important.')}
-            ${rawLead(772, 315, 'A2', 'A electrode pin 2; connect with A1 to +5V.')}
-            ${rawLead(928, 215, 'B1', `B electrode pin 1; signal output to ${portName(state.gasPin)}.`)}
-            ${rawLead(928, 265, 'H2', 'Heater pin 2; connect to GND. Heater polarity is not important.')}
-            ${rawLead(928, 315, 'B2', 'B electrode pin 2; join with B1 to form the output node.')}
-            <path d="M932 215h18v100h-18m18-50h16v22" fill="none" stroke="#d97706" stroke-width="4" stroke-linecap="round"/>
-            <path d="M966 287l8-10 8 10-8 10z" fill="url(#metal)" stroke="#475569" stroke-width="2"/>
-            <path d="M974 297v25" class="lead"/>
-            <text class="component-small" x="1000" y="284">10kΩ</text>
-            <circle class="terminal" cx="974" cy="330" r="7"/><text class="terminal-tag" x="988" y="334">GND</text>
-            <text class="component-small" x="850" y="393" text-anchor="middle">A1 + A2 → 5V · H1/H2 → heater · B1 + B2 → OUT</text>
-          </g>`;
-        }
-        if (state.part === 'gas') {
-          return `<g>
-            <text class="component-label" x="850" y="150" text-anchor="middle">وحدة MQ-2 · خرج تماثلي ورقمي</text>
-            <path class="lead" d="M743 198h28m-28 33h28m-28 33h28m-28 33h28"/>
-            <rect class="component-body" x="770" y="177" width="170" height="166" rx="15"/>
-            <rect x="790" y="190" width="130" height="16" rx="7" fill="url(#metal)"/>
-            <rect x="809" y="207" width="93" height="96" rx="39" fill="url(#can-metal)" stroke="#475569" stroke-width="3" filter="url(#part-shadow)"/>
-            <ellipse cx="855" cy="209" rx="43" ry="12" fill="#cbd5e1" stroke="#475569" stroke-width="2"/>
-            <path d="M821 229h68m-68 13h68m-68 13h68m-68 13h68m-68 13h68" stroke="#64748b" stroke-width="4"/>
-            <circle cx="788" cy="326" r="5" fill="#334155"/><circle cx="922" cy="326" r="5" fill="#334155"/>
-            ${terminal(743, 198, 'VCC')} ${terminal(743, 231, 'GND')} ${terminal(743, 264, 'AO')} ${terminal(743, 297, 'DO')}
-            <circle cx="869" cy="323" r="7" fill="#1d4ed8" stroke="#bfdbfe" stroke-width="2"/>
-            <text class="component-small" x="855" y="363" text-anchor="middle">اضبط العتبة من المقاومة المتغيرة</text>
-          </g>`;
-        }
-        if (state.part === 'dht') {
-          return `<g><text class="component-label" x="850" y="150" text-anchor="middle">DHT11 · حساس حرارة ورطوبة</text>
-            <path class="lead" d="M743 204h35m-35 41h35m-35 41h35"/>
-            <rect class="sensor-screen" x="780" y="174" width="150" height="142" rx="13" filter="url(#part-shadow)"/>
-            <rect x="795" y="188" width="120" height="105" rx="11" fill="#3b82f6" stroke="#1e40af" stroke-width="2"/>
-            <path d="M808 201v78m19-78v78m19-78v78m19-78v78m19-78v78m19-78v78" stroke="#bfdbfe" stroke-width="5"/>
-            <path d="M798 300h114" stroke="#1e40af" stroke-width="4"/>
-            ${terminal(743, 204, 'VCC')} ${terminal(743, 245, 'DATA')} ${terminal(743, 286, 'GND')}
-          </g>`;
-        }
-        if (state.part === 'pir') {
-          return `<g><text class="component-label" x="850" y="150" text-anchor="middle">PIR · مستشعر حركة</text>
-            <path class="lead" d="M743 205h36m-36 42h36m-36 42h36"/>
-            <rect class="sensor-screen" x="780" y="190" width="150" height="120" rx="15" filter="url(#part-shadow)"/>
-            <ellipse cx="855" cy="249" rx="54" ry="49" fill="url(#metal)" stroke="#475569" stroke-width="3"/>
-            <path d="M812 245a43 43 0 0 1 86 0v13a43 43 0 0 1-86 0z" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
-            <path d="M820 248a35 35 0 0 1 70 0v8a35 35 0 0 1-70 0z" fill="#e2e8f0" stroke="#cbd5e1"/>
-            <circle cx="802" cy="299" r="4" fill="#1e40af"/><circle cx="908" cy="299" r="4" fill="#1e40af"/>
-            ${terminal(743, 205, 'VCC')} ${terminal(743, 247, 'OUT')} ${terminal(743, 289, 'GND')}
-          </g>`;
-        }
-        if (state.part === 'ldr') {
-          return `<g><text class="component-label" x="850" y="150" text-anchor="middle">LDR · مقسم جهد 10kΩ</text>
-            <path class="lead" d="M743 205h42m-42 42h42m-42 42h42"/>
-            <rect class="component-body" x="785" y="183" width="142" height="127" rx="14"/>
-            <path d="M804 246h25m51 0h27m-52-26v16m0 20v16" stroke="#b45309" stroke-width="4"/>
-            <circle cx="855" cy="246" r="29" fill="url(#metal)" stroke="#92400e" stroke-width="4"/>
-            <path d="M837 240h36m-36 7h36m-36 7h36m-28-24 23 45m-13-50 22 43" stroke="#92400e" stroke-width="3"/>
-            <path d="M825 213l-12-12m86 12 12-12" stroke="#f59e0b" stroke-width="3" marker-end="url(#light-arrow)"/>
-            ${terminal(743, 205, '5V')} ${terminal(743, 247, 'A0 node')} ${terminal(743, 289, 'GND')}
-            <path d="M927 247h17" stroke="#d97706" stroke-width="4"/>
-            <path d="M944 247v8l-7 7 14 8-14 8 14 8-7 7v8" fill="none" stroke="#b45309" stroke-width="3"/>
-            <text class="component-small" x="970" y="280">10kΩ</text>
-          </g>`;
-        }
-        if (state.part === 'ultra') {
-          return `<g><text class="component-label" x="850" y="150" text-anchor="middle">HC-SR04 · مستشعر المسافة</text>
-            <path class="lead" d="M743 198h31m-31 33h31m-31 33h31m-31 33h31"/>
-            <rect class="sensor-screen" x="774" y="181" width="168" height="146" rx="12" filter="url(#part-shadow)"/>
-            <rect x="788" y="194" width="140" height="117" rx="6" fill="#1d4ed8" stroke="#93c5fd" stroke-width="2"/>
-            <circle cx="819" cy="238" r="36" fill="url(#metal)" stroke="#334155" stroke-width="3"/><circle cx="895" cy="238" r="36" fill="url(#metal)" stroke="#334155" stroke-width="3"/>
-            <circle cx="819" cy="238" r="24" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/><circle cx="895" cy="238" r="24" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
-            <circle cx="819" cy="238" r="13" fill="#94a3b8"/><circle cx="895" cy="238" r="13" fill="#94a3b8"/>
-            <text x="858" y="303" text-anchor="middle" fill="#dbeafe" font-size="9" font-weight="700">HC-SR04</text>
-            ${terminal(743, 198, 'VCC')} ${terminal(743, 231, 'Trig')} ${terminal(743, 264, 'Echo')} ${terminal(743, 297, 'GND')}
-          </g>`;
-        }
-        if (state.outputType === 'led') {
-          return `<g><text class="component-label" x="850" y="150" text-anchor="middle">LED · مؤشر مع مقاومة 220Ω</text>
-            <path class="lead" d="M743 220h76m76 0h48m-176 56h58m38 0h106"/>
-            <rect class="component-body" x="819" y="196" width="76" height="70" rx="32"/>
-            <path d="M832 238a25 26 0 0 1 50 0c0 11-6 17-13 23h-24c-7-6-13-12-13-23z" fill="url(#metal)" stroke="#b45309" stroke-width="3"/>
-            <path d="M839 257v20m36-20v20" stroke="#64748b" stroke-width="4"/>
-            <path d="M835 206l-9-12m63 12 9-12m-31-5v-15" stroke="#eab308" stroke-width="3"/>
-            <path d="M902 276h12l5-7 8 14 8-14 8 14 8-7h12" fill="none" stroke="#b45309" stroke-width="3"/>
-            <text class="component-small" x="947" y="267">220Ω</text>
-            ${terminal(743, 220, `${portName(state.outputPin)} · 220Ω`)} ${terminal(743, 276, 'GND')}
-          </g>`;
-        }
-        return `<g><text class="component-label" x="850" y="150" text-anchor="middle">Buzzer · زمور فعّال</text>
-          <path class="lead" d="M743 220h37m150 0h42m-229 56h37m150 0h42"/>
-          <rect class="component-dark" x="780" y="187" width="150" height="117" rx="17" filter="url(#part-shadow)"/>
-          <ellipse cx="855" cy="214" rx="61" ry="22" fill="url(#metal)" stroke="#334155" stroke-width="3"/>
-          <ellipse cx="855" cy="215" rx="45" ry="13" fill="#111827" stroke="#64748b" stroke-width="2"/>
-          <circle cx="855" cy="215" r="7" fill="#334155"/>
-          <path d="M820 240q17-16 34 0t34 0t34 0" fill="none" stroke="#60a5fa" stroke-width="3"/>
-          <text x="855" y="280" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="700">ACTIVE BUZZER</text>
-          ${terminal(743, 220, portName(state.outputPin))} ${terminal(743, 276, 'GND')}
-        </g>`;
-      }
-
-      function rawLead(x, y, name, details) {
-        const left = x < 850;
-        const labelX = left ? x - 9 : x + 9;
-        const anchor = left ? 'end' : 'start';
-        return `<g class="lead-hit" data-lead-name="${name}" data-lead-details="${details}" tabindex="0" role="button" aria-label="${name}: ${details}">
-          <circle class="lead-tip" cx="${x}" cy="${y}" r="7"/>
-          <text class="lead-name" x="${labelX}" y="${y - 8}" text-anchor="${anchor}">${name}</text>
-          <title>${name}: ${details}</title>
-        </g>`;
-      }
-
-      function alarmAccessoryMarkup() {
-        if (!sensorHasAlarm()) return '';
-        const led = state.alarmOutput === 'led';
-        const title = led ? 'LED إنذار عبر 220Ω' : 'Buzzer إنذار';
-        const y = state.part === 'gas' && state.variant === 'bare' ? 465 : 365;
-        const labelY = y + 21;
-        const art = led
-          ? `<path d="M827 ${y + 50}v22m28-22v22" stroke="#64748b" stroke-width="5"/><path d="M815 ${y + 47}a27 27 0 0 1 54 0c0 11-7 18-14 24h-26c-7-6-14-13-14-24z" fill="#fde68a" stroke="#b45309" stroke-width="3"/>`
-          : `<path d="M820 ${y + 45}h14l23-18v42l-23-18h-14z" fill="#2563eb" stroke="#1e40af" stroke-width="2"/><path d="M863 ${y + 39}q16 8 0 16m7-23q25 15 0 30" fill="none" stroke="#2563eb" stroke-width="3"/>`;
-        return `<g>
-          <rect class="component-body" x="770" y="${y}" width="170" height="92" rx="12"/>
-          <text class="component-label" x="855" y="${labelY}" text-anchor="middle">${title} · ${portName(state.alarmPin)}</text>
-          ${art}
-          ${terminal(743, y + 25, led ? 'LED signal' : 'Buzzer +')}
-          ${terminal(743, y + 55, 'GND')}
-        </g>`;
-      }
-
-      function terminal(x, y, label) {
-        return `<circle class="terminal" cx="${x}" cy="${y}" r="7"/><text class="terminal-tag" x="${x - 10}" y="${y + 4}" text-anchor="end">${label}</text>`;
-      }
-      function rawTerminal(x, y, label) {
-        const side = x < 800 ? 1 : -1;
-        return `<path d="M${x} ${y}h${side * 24}v14" fill="none" stroke="#64748b" stroke-width="5"/><circle class="terminal" cx="${x}" cy="${y}" r="6"/><text class="terminal-tag" x="${x + (side * 10)}" y="${y - 9}" text-anchor="middle">${label}</text>`;
-      }
-
-      function getWires() {
-        const rows = [];
-        const add = (from, label, color, x, y, description) => rows.push({ from, label, color, x, y, description });
-        if (state.part === 'gas' && state.variant === 'bare') {
-          add('5V', 'A1 · electrode', '#dc2626', 772, 215, 'طرف A1 إلى 5V؛ يُجمع مع طرف A2 وفق مخطط الحساس.');
-          add('5V', 'H1 · heater', '#dc2626', 772, 265, 'طرف H1 للسخان إلى 5V؛ السخان غير قطبي.');
-          add('GND', 'H2 · heater', '#334155', 928, 265, 'طرف H2 للسخان إلى GND؛ يمكن تبديل طرفي السخان فقط.');
-          add('5V', 'A2 · electrode', '#dc2626', 772, 315, 'طرف A2 إلى 5V؛ A1 وA2 طرفا المجموعة نفسها.');
-          add(portName(state.gasPin), 'B1 · analog out', '#ca8a04', 928, 215, `خرج مجموعة B إلى ${portName(state.gasPin)}؛ قراءة خام وليست ppm.`);
-          add(portName(state.gasPin), 'B2 · shared output', '#ca8a04', 928, 315, `طرف B2 يُجمع كهربائياً مع B1 عند خرج ${portName(state.gasPin)}.`);
-          add('GND', '10kΩ load', '#334155', 974, 330, 'تُوصل مقاومة حمل 10kΩ بين عقدة B المشتركة وGND؛ القراءة على عقدة B هي خرج الحساس.');
-        } else if (state.part === 'gas') {
-          add('5V', 'VCC', '#dc2626', 743, 198, 'تغذية الوحدة إلى 5V.');
-          add('GND', 'GND', '#334155', 743, 231, 'أرضي مشترك إلى GND.');
-          add(portName(state.gasPin), 'AO', '#ca8a04', 743, 264, `خرج AO التماثلي إلى ${portName(state.gasPin)}.`);
-          if (state.useDo) add(portName(state.gasDoPin), 'DO', '#7c3aed', 743, 297, `خرج DO الرقمي الاختياري إلى ${portName(state.gasDoPin)}.`);
-        } else if (state.part === 'dht') {
-          add('5V', 'VCC', '#dc2626', 743, 204, 'تغذية وحدة DHT11 إلى 5V.');
-          add(portName(state.digitalPin), 'DATA', '#2563eb', 743, 245, `إشارة DATA إلى ${portName(state.digitalPin)}.`);
-          add('GND', 'GND', '#334155', 743, 286, 'أرضي إلى GND.');
-        } else if (state.part === 'pir') {
-          add('5V', 'VCC', '#dc2626', 743, 205, 'تغذية حساس PIR إلى 5V.');
-          add(portName(state.digitalPin), 'OUT', '#2563eb', 743, 247, `خرج الحركة إلى ${portName(state.digitalPin)}.`);
-          add('GND', 'GND', '#334155', 743, 289, 'أرضي إلى GND.');
-        } else if (state.part === 'ldr') {
-          add('5V', 'LDR · 5V', '#dc2626', 743, 205, 'يوصل طرف LDR الأول إلى 5V.');
-          add(portName(state.analogPin), 'A0 node', '#ca8a04', 743, 247, `عقدة بين LDR ومقاومة 10kΩ إلى ${portName(state.analogPin)}.`);
-          add('GND', '10kΩ · GND', '#334155', 743, 289, 'يوصل الطرف الآخر لمقاومة 10kΩ إلى GND لتكوين مقسم الجهد.');
-        } else if (state.part === 'ultra') {
-          add('5V', 'VCC', '#dc2626', 743, 198, 'تغذية HC-SR04 إلى 5V.');
-          add(portName(state.trigPin), 'Trig', '#2563eb', 743, 231, `Trig إلى ${portName(state.trigPin)}.`);
-          add(portName(state.echoPin), 'Echo', '#0ea5e9', 743, 264, `Echo إلى ${portName(state.echoPin)}.`);
-          add('GND', 'GND', '#334155', 743, 297, 'أرضي إلى GND.');
-        } else if (state.part === 'actuator') {
-          if (state.outputType === 'led') {
-            add(portName(state.outputPin), `${portName(state.outputPin)} · 220Ω`, '#2563eb', 743, 220, `منفذ ${portName(state.outputPin)} إلى LED عبر مقاومة 220Ω.`);
-            add('GND', 'GND', '#334155', 743, 276, 'كاثود LED إلى GND.');
-          } else {
-            add(portName(state.outputPin), 'Buzzer +', '#2563eb', 743, 220, `موجب Buzzer إلى ${portName(state.outputPin)}.`);
-            add('GND', 'Buzzer −', '#334155', 743, 276, 'سالب Buzzer إلى GND؛ استخدم ترانزستوراً إذا تجاوز التيار المسموح.');
-          }
-        }
-        if (sensorHasAlarm()) {
-          const isLed = state.alarmOutput === 'led';
-          const alarmY = state.part === 'gas' && state.variant === 'bare' ? 490 : 390;
-          const alarmGroundY = state.part === 'gas' && state.variant === 'bare' ? 520 : 420;
-          add(portName(state.alarmPin), isLed ? 'Alarm LED' : 'Alarm buzzer', isLed ? '#f97316' : '#7c3aed', 743, alarmY, `مخرج التنبيه ${portName(state.alarmPin)}.`);
-          add('GND', 'Alarm GND', '#334155', 743, alarmGroundY, 'الأرضي المشترك لمخرج التنبيه.');
-        }
-        return rows;
-      }
-
-      function coordinateFor(port) {
-        if (port === '5V') return { x: 470, y: 478, bottom: true };
-        if (port === 'GND') return { x: 520, y: 478, bottom: true };
-        if (/^A[0-5]$/.test(port)) return { x: 220 + Number(port.slice(1)) * 34, y: 478, bottom: true };
-        if (/^D\d+$/.test(port)) {
-          const index = Number(port.slice(1)) - 2;
-          return { x: 84 + index * 42, y: 132, bottom: false };
-        }
-        return null;
-      }
-
-      function renderWires() {
-        const wires = getWires();
-        const svg = $('wire-layer');
-        svg.innerHTML = wires.map((wire, index) => {
-          const start = coordinateFor(wire.from);
-          if (!start) return '';
-          const lane = start.bottom ? 525 + index * 12 : 74 + index * 12;
-          const routeX = wire.x > 900 ? 1015 : 680;
-          const path = `M${start.x} ${start.y} V${lane} H${routeX} V${wire.y} H${wire.x}`;
-          const midpoint = Math.min(676, 625 + (index % 2) * 26);
-          return `<g class="wire-wrap"><path class="wire" d="${path}" stroke="${wire.color}" tabindex="0" role="img" aria-label="${wire.description}" data-description="${wire.description}"><title>${wire.description}</title></path><text class="wire-label" x="${midpoint}" y="${lane - 4}" text-anchor="middle">${wire.from} ← ${wire.label}</text></g>`;
-        }).join('');
-        svg.querySelectorAll('.wire').forEach(wire => {
-          const explain = () => { $('wire-info').textContent = wire.dataset.description; };
-          wire.addEventListener('mouseenter', explain);
-          wire.addEventListener('focus', explain);
-          wire.addEventListener('click', explain);
-        });
-        $('component-layer').innerHTML = componentMarkup() + alarmAccessoryMarkup();
-        $('component-layer').querySelectorAll('.lead-hit').forEach(lead => {
-          const explain = () => { $('wire-info').textContent = `${lead.dataset.leadName}: ${lead.dataset.leadDetails}`; };
-          lead.addEventListener('mouseenter', explain);
-          lead.addEventListener('focus', explain);
-          lead.addEventListener('click', () => {
-            explain();
-            if (lead.dataset.leadName.startsWith('B')) state.activeField = 'gasPin';
-          });
-        });
-        $('board-pins').innerHTML = boardPinsMarkup();
-        const used = new Set(wires.map(wire => wire.from));
-        $('board-pins').querySelectorAll('.pin-hit').forEach(pin => {
-          const value = pin.dataset.kind === 'digital' ? 'D' + pin.dataset.pin : pin.dataset.pin;
-          if (used.has(value)) pin.classList.add('selected');
-          pin.addEventListener('click', () => chooseBoardPin(pin.dataset.pin, pin.dataset.kind));
-          pin.addEventListener('keydown', event => {
-            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); chooseBoardPin(pin.dataset.pin, pin.dataset.kind); }
-          });
-          pin.addEventListener('mouseenter', () => { $('wire-info').textContent = `منفذ ${value} على Arduino Uno؛ انقر لتعيينه للحقل المحدد.`; });
-        });
-        renderConnectionList(wires);
-        renderConflicts();
-      }
-
-      function chooseBoardPin(pin, kind) {
-        const fields = currentPinFields();
-        if (kind === 'power') {
-          showToast('منافذ الطاقة ثابتة في دليل التوصيل؛ اختر منفذاً إشارياً.');
-          return;
-        }
-        let field = fields.find(item => item.key === state.activeField && item.type === kind);
-        if (!field) field = fields.find(item => item.type === kind);
-        if (!field) {
-          showToast(kind === 'analog' ? 'هذا الحقل يحتاج منفذاً رقمياً.' : 'هذا الحقل يحتاج منفذاً تماثلياً.');
-          return;
-        }
-        state[field.key] = pin;
-        state.activeField = field.key;
-        render();
-      }
-
-      function renderConnectionList(wires) {
-        $('connection-list').innerHTML = wires.map(wire => `<li><i class="connection-dot" style="background:${wire.color}"></i><span>${wire.description}</span></li>`).join('');
-      }
-
-      function renderConflicts() {
-        const fields = selectedSignalPins();
-        const counts = new Map();
-        fields.forEach(([, pin]) => counts.set(pin, (counts.get(pin) || 0) + 1));
-        const duplicates = [...counts].filter(([, count]) => count > 1).map(([pin]) => pin);
-        const note = $('conflict-note');
-        note.hidden = duplicates.length === 0;
-        note.textContent = duplicates.length ? `⚠️ تعارض: المنفذ ${duplicates.join('، ')} معيّن لأكثر من إشارة. غيّر أحد المنافذ.` : '';
-      }
-
-      function simulationConfig() {
-        const map = {
-          gas: { min: 0, max: 1023, step: 1, unit: 'raw', readingLabel: 'قراءة الغاز الخام', threshold: 450, danger: 700 },
-          ldr: { min: 0, max: 1023, step: 1, unit: 'raw', readingLabel: 'قراءة الضوء الخام', threshold: 650 },
-          dht: { min: 0, max: 60, step: 1, unit: '°C', readingLabel: 'درجة الحرارة', threshold: 30 },
-          pir: { min: 0, max: 1, step: 1, unit: '', readingLabel: 'حالة الحركة (0/1)', threshold: 1 },
-          ultra: { min: 2, max: 400, step: 1, unit: 'cm', readingLabel: 'المسافة', threshold: 35, inverse: true },
-          actuator: { min: 0, max: 1, step: 1, unit: '', readingLabel: 'حالة المخرج (0/1)', threshold: 1 }
-        };
-        return map[state.part];
-      }
-
-      function setSimulationControls() {
-        const config = simulationConfig();
-        const slider = $('reading-slider');
-        slider.min = config.min; slider.max = config.max; slider.step = config.step;
-        state.readings[state.part] = safeNumber(state.readings[state.part], config.min, config.max, config.min);
-        slider.value = state.readings[state.part];
-        $('reading-label').textContent = config.readingLabel;
-        $('threshold-label').textContent = state.part === 'gas' ? 'عتبة التحذير' : state.part === 'ultra' ? 'إنذار عند مسافة أقل من' : 'عتبة الإنذار';
-        const min = config.min, max = config.max;
-        state.thresholds[state.part] = safeNumber(state.thresholds[state.part], min, max, config.threshold);
-        $('threshold-input').min = min; $('threshold-input').max = max; $('threshold-input').value = state.thresholds[state.part];
-        const dangerMin = state.part === 'gas' ? state.thresholds.gas : 0;
-        if (state.part === 'gas') state.dangerThreshold = safeNumber(state.dangerThreshold, dangerMin, 1023, config.danger);
-        $('danger-input').value = state.dangerThreshold;
-        $('danger-input').max = 1023;
-        $('danger-input').min = dangerMin;
-        $('danger-control').hidden = state.part !== 'gas';
-        updateSimulation();
-      }
-
-      function statusFor(value) {
-        if (state.part === 'actuator') return value > 0 ? ['danger', 'مفعّل'] : ['safe', 'متوقف'];
-        if (state.part === 'pir') return value > 0 ? ['danger', 'حركة'] : ['safe', 'لا حركة'];
-        if (state.part === 'ultra') {
-          if (value > 0 && value <= state.thresholds.ultra) return ['danger', 'خطر · قريب'];
-          if (value > 0 && value <= state.thresholds.ultra * 1.5) return ['warning', 'تحذير'];
-          return ['safe', 'آمن'];
-        }
-        const danger = state.part === 'gas' ? safeNumber(state.dangerThreshold, state.thresholds.gas, 1023, 700) : Infinity;
-        const threshold = state.thresholds[state.part];
-        if (value >= danger) return ['danger', 'خطر'];
-        if (value >= threshold) return ['warning', 'تحذير'];
-        return ['safe', 'آمن'];
-      }
-
-      function updateSimulation() {
-        const config = simulationConfig();
-        const slider = $('reading-slider');
-        state.readings[state.part] = safeNumber(slider.value, config.min, config.max, config.min);
-        $('reading-value').textContent = `${state.readings[state.part]}${config.unit ? ' ' + config.unit : ''}`;
-        const [kind, label] = statusFor(state.readings[state.part]);
-        const badge = $('status-badge');
-        badge.className = `status ${kind}`;
-        badge.textContent = label;
-        $('test-alarm').textContent = kind === 'safe' ? 'جرّب الإنذار' : `جرّب إنذار ${label}`;
-      }
-
-      function alarmCode(action, output, pin) {
-        if (output === 'buzzer') return action === 'on' ? `tone(${pin}, 1200);` : `noTone(${pin});`;
-        if (output === 'led') return `digitalWrite(${pin}, ${action === 'on' ? 'HIGH' : 'LOW'});`;
-        return '';
-      }
-
-      function sketch() {
-        const { part } = state;
-        if (part === 'gas') {
-          const pin = state.gasPin, alarm = state.alarmPin, warn = state.thresholds.gas;
-          const danger = Math.max(warn, safeNumber(state.dangerThreshold, 0, 1023, 700));
-          const doGlobal = state.useDo && state.variant === 'module' ? `const byte gasDoPin = ${state.gasDoPin};   // خرج المقارن الرقمي DO\n` : '';
-          const doSetup = state.useDo && state.variant === 'module' ? '  pinMode(gasDoPin, INPUT);\n' : '';
-          const doRead = state.useDo && state.variant === 'module' ? '  bool gasDigital = digitalRead(gasDoPin);   // حالة خرج DO وفق ضبط المقاومة المتغيرة على الوحدة\n  Serial.print(\" | DO: \"); Serial.print(gasDigital ? \"HIGH\" : \"LOW\");\n' : '';
-          const alarmSetup = state.alarmOutput === 'none' ? '' : '  pinMode(alarmPin, OUTPUT);\n';
-          const alarmDanger = state.alarmOutput === 'none' ? '' : `    ${alarmCode('on', state.alarmOutput, 'alarmPin')}\n`;
-          const alarmSafe = state.alarmOutput === 'none' ? '' : `    ${alarmCode('off', state.alarmOutput, 'alarmPin')}\n`;
-          const alarmWarn = state.alarmOutput === 'none' ? '' : `    ${alarmCode('on', state.alarmOutput, 'alarmPin')}\n`;
-          return `// حساس MQ-2 — الخام 0–1023 وليس ppm معايراً؛ الحساس الخام يحتاج مقاومة حمل 10kΩ\nconst byte gasPin = ${pin};   // خرج AO إلى المنفذ التماثلي\n${doGlobal}const int warningThreshold = ${warn};\nconst int dangerThreshold = ${danger};\n${state.alarmOutput === 'none' ? '' : `const byte alarmPin = ${alarm};   // زمور أو LED اختياري\n`}int gasValue = 0;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(gasPin, INPUT);\n${doSetup}${alarmSetup}}\n\nvoid loop() {\n  gasValue = analogRead(gasPin);\n  Serial.print(\"Gas raw: \"); Serial.print(gasValue);\n${doRead}  if (gasValue >= dangerThreshold) {\n    Serial.println(\" | DANGER\");\n${alarmDanger}  } else if (gasValue >= warningThreshold) {\n    Serial.println(\" | WARNING\");\n${alarmWarn}  } else {\n    Serial.println(\" | SAFE\");\n${alarmSafe}  }\n  delay(250);\n}`;
-        }
-        if (part === 'dht') {
-          const alarmSetup = state.alarmOutput === 'none' ? '' : '  pinMode(alarmPin, OUTPUT);\n';
-          const alarmOn = state.alarmOutput === 'none' ? '' : `    ${alarmCode('on', state.alarmOutput, 'alarmPin')}\n`;
-          const alarmOff = state.alarmOutput === 'none' ? '' : `    ${alarmCode('off', state.alarmOutput, 'alarmPin')}\n`;
-          return `// DHT11 يحتاج مكتبة DHT sensor library الشائعة\n#include <DHT.h>\n#define DHTTYPE DHT11\nconst byte dhtPin = ${state.digitalPin};\nconst int temperatureThreshold = ${state.thresholds.dht};   // درجة مئوية\n${state.alarmOutput === 'none' ? '' : `const byte alarmPin = ${state.alarmPin};\n`}DHT dht(dhtPin, DHTTYPE);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n${alarmSetup}}\n\nvoid loop() {\n  float temperature = dht.readTemperature();\n  float humidity = dht.readHumidity();\n  if (isnan(temperature) || isnan(humidity)) {\n    Serial.println(\"DHT read failed\");\n  } else {\n    Serial.print(\"Temperature: \"); Serial.print(temperature); Serial.print(\" C, Humidity: \"); Serial.print(humidity); Serial.println(\" %\");\n    if (temperature >= temperatureThreshold) {\n${alarmOn}      Serial.println(\"WARNING\");\n    } else {\n${alarmOff}      Serial.println(\"SAFE\");\n    }\n  }\n  delay(2000);\n}`;
-        }
-        if (part === 'pir') {
-          const alarmSetup = state.alarmOutput === 'none' ? '' : '  pinMode(alarmPin, OUTPUT);\n';
-          const alarmOn = state.alarmOutput === 'none' ? '' : `    ${alarmCode('on', state.alarmOutput, 'alarmPin')}\n`;
-          const alarmOff = state.alarmOutput === 'none' ? '' : `    ${alarmCode('off', state.alarmOutput, 'alarmPin')}\n`;
-          return `// حساس حركة PIR\nconst byte pirPin = ${state.digitalPin};\n${state.alarmOutput === 'none' ? '' : `const byte alarmPin = ${state.alarmPin};\n`}void setup() {\n  Serial.begin(9600);\n  pinMode(pirPin, INPUT);\n${alarmSetup}}\n\nvoid loop() {\n  bool motion = digitalRead(pirPin) == HIGH;\n  Serial.println(motion ? \"MOTION\" : \"CLEAR\");\n  if (motion) {\n${alarmOn}  } else {\n${alarmOff}  }\n  delay(100);\n}`;
-        }
-        if (part === 'ldr') {
-          const alarmSetup = state.alarmOutput === 'none' ? '' : '  pinMode(alarmPin, OUTPUT);\n';
-          const alarmOn = state.alarmOutput === 'none' ? '' : `    ${alarmCode('on', state.alarmOutput, 'alarmPin')}\n`;
-          const alarmOff = state.alarmOutput === 'none' ? '' : `    ${alarmCode('off', state.alarmOutput, 'alarmPin')}\n`;
-          return `// LDR مع مقاومة 10kΩ كمقسم جهد؛ القراءة الأعلى تعني ضوءاً أعلى في هذا الترتيب\nconst byte ldrPin = ${state.analogPin};\nconst int lightThreshold = ${state.thresholds.ldr};   // قراءة ADC خام 0–1023\n${state.alarmOutput === 'none' ? '' : `const byte alarmPin = ${state.alarmPin};\n`}void setup() {\n  Serial.begin(9600);\n${alarmSetup}}\n\nvoid loop() {\n  int lightValue = analogRead(ldrPin);\n  Serial.print(\"Light raw: \"); Serial.println(lightValue);\n  if (lightValue >= lightThreshold) {\n${alarmOn}    Serial.println(\"BRIGHT\");\n  } else {\n${alarmOff}    Serial.println(\"DARK\");\n  }\n  delay(200);\n}`;
-        }
-        if (part === 'ultra') {
-          const alarmSetup = state.alarmOutput === 'none' ? '' : '  pinMode(alarmPin, OUTPUT);\n';
-          const alarmOn = state.alarmOutput === 'none' ? '' : `    ${alarmCode('on', state.alarmOutput, 'alarmPin')}\n`;
-          const alarmOff = state.alarmOutput === 'none' ? '' : `    ${alarmCode('off', state.alarmOutput, 'alarmPin')}\n`;
-          return `// حساس المسافة HC-SR04\nconst byte trigPin = ${state.trigPin};\nconst byte echoPin = ${state.echoPin};\nconst int distanceThreshold = ${state.thresholds.ultra};   // سنتيمتر\n${state.alarmOutput === 'none' ? '' : `const byte alarmPin = ${state.alarmPin};\n`}void setup() {\n  Serial.begin(9600);\n  pinMode(trigPin, OUTPUT);\n  pinMode(echoPin, INPUT);\n${alarmSetup}}\n\nvoid loop() {\n  digitalWrite(trigPin, LOW); delayMicroseconds(2);\n  digitalWrite(trigPin, HIGH); delayMicroseconds(10); digitalWrite(trigPin, LOW);\n  unsigned long duration = pulseIn(echoPin, HIGH, 30000UL);\n  int distanceCm = duration == 0 ? 0 : duration * 0.0343 / 2;\n  Serial.print(\"Distance: \"); Serial.print(distanceCm); Serial.println(\" cm\");\n  if (distanceCm > 0 && distanceCm <= distanceThreshold) {\n${alarmOn}    Serial.println(\"TOO CLOSE\");\n  } else {\n${alarmOff}    Serial.println(\"SAFE\");\n  }\n  delay(100);\n}`;
-        }
-        const isLed = state.outputType === 'led';
-        const outputCode = isLed
-          ? `digitalWrite(outputPin, HIGH);   // شغّل LED\n  delay(500);\n  digitalWrite(outputPin, LOW);    // أطفئ LED`
-          : `tone(outputPin, 1000, 250);     // نغمة قصيرة\n  delay(500);\n  noTone(outputPin);`;
-        return `// اختبار مستقل لمخرج ${isLed ? 'LED' : 'Buzzer'}\nconst byte outputPin = ${state.outputPin};\nvoid setup() {\n  pinMode(outputPin, OUTPUT);\n}\n\nvoid loop() {\n  ${outputCode}\n  delay(500);\n}`;
-      }
-
-      function render() {
-        const profile = profiles[state.part];
-        $('component-icon').textContent = profile.icon;
-        $('component-title').textContent = profile.title;
-        $('component-subtitle').textContent = profile.subtitle;
-        document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.part === state.part));
-        renderControls();
-        setSimulationControls();
-        renderWires();
-        $('arduino-code').textContent = sketch();
-        $('svg-title').textContent = `Arduino Uno مع ${profile.title}`;
-      }
-
-      function toggleLabels() {
-        const diagram = $('diagram');
-        const hidden = diagram.classList.toggle('hide-labels');
-        $('labels-toggle').textContent = hidden ? 'إظهار تسميات الأسلاك' : 'إخفاء تسميات الأسلاك';
-        $('labels-toggle').setAttribute('aria-pressed', String(!hidden));
-      }
-
-      let audioContext = null;
-      function playTestTone() {
-        if (state.muted) { showToast('الصوت مكتوم؛ ألغِ الكتم لتجربة النغمة.'); return; }
-        const Audio = window.AudioContext || window.webkitAudioContext;
-        if (!Audio) { showToast('الصوت غير مدعوم في هذا المتصفح.'); return; }
-        audioContext = audioContext || new Audio();
-        if (audioContext.state === 'suspended') audioContext.resume();
-        const oscillator = audioContext.createOscillator();
-        const gain = audioContext.createGain();
-        oscillator.type = 'sine';
-        oscillator.frequency.value = 880;
-        gain.gain.setValueAtTime(.0001, audioContext.currentTime);
-        gain.gain.exponentialRampToValueAtTime(.16, audioContext.currentTime + .02);
-        gain.gain.exponentialRampToValueAtTime(.0001, audioContext.currentTime + .32);
-        oscillator.connect(gain); gain.connect(audioContext.destination);
-        oscillator.start(); oscillator.stop(audioContext.currentTime + .34);
-      }
-
-      document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
-        state.part = tab.dataset.part;
-        state.activeField = currentPinFields()[0]?.key || '';
-        render();
-      }));
-      document.querySelectorAll('[data-variant]').forEach(button => button.addEventListener('click', () => {
-        state.variant = button.dataset.variant;
-        render();
-      }));
-      $('alarm-output').addEventListener('change', event => {
-        state.alarmOutput = event.target.value;
-        if (state.alarmOutput === 'led') state.alarmPin = '6';
-        else if (state.alarmOutput === 'buzzer') state.alarmPin = '8';
-        render();
-      });
-      $('reading-slider').addEventListener('input', updateSimulation);
-      $('threshold-input').addEventListener('input', event => {
-        const config = simulationConfig();
-        state.thresholds[state.part] = safeNumber(event.target.value, config.min, config.max, config.threshold);
-        event.target.value = state.thresholds[state.part];
-        if (state.part === 'gas' && state.dangerThreshold < state.thresholds.gas) {
-          state.dangerThreshold = state.thresholds.gas;
-          $('danger-input').value = state.dangerThreshold;
-          $('danger-input').min = state.thresholds.gas;
-        }
-        updateSimulation();
-        $('arduino-code').textContent = sketch();
-      });
-      $('danger-input').addEventListener('input', event => {
-        state.dangerThreshold = safeNumber(event.target.value, state.thresholds.gas, 1023, 700);
-        event.target.value = state.dangerThreshold;
-        updateSimulation();
-        $('arduino-code').textContent = sketch();
-      });
-      $('labels-toggle').addEventListener('click', toggleLabels);
-      $('test-alarm').addEventListener('click', () => {
-        const [kind, label] = statusFor(state.readings[state.part]);
-        $('diagram').classList.remove('alert-pulse');
-        void $('diagram').getBoundingClientRect();
-        $('diagram').classList.add('alert-pulse');
-        playTestTone();
-        showToast(kind === 'safe' ? 'تم تشغيل اختبار الإنذار.' : `حالة المحاكاة: ${label}`);
-      });
-      $('mute-toggle').addEventListener('click', event => {
-        state.muted = !state.muted;
-        event.currentTarget.setAttribute('aria-pressed', String(state.muted));
-        event.currentTarget.textContent = state.muted ? '🔇 الصوت مكتوم' : '🔊 كتم الصوت';
-      });
-      $('copy-code').addEventListener('click', async () => {
-        const text = sketch();
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
-          else throw new Error('Clipboard API unavailable');
-          showToast('نُسخ كود Arduino.');
-        } catch (error) {
-          const temp = document.createElement('textarea');
-          temp.value = text; temp.setAttribute('readonly', ''); temp.style.position = 'fixed'; temp.style.opacity = '0';
-          document.body.appendChild(temp); temp.select();
-          const copied = document.execCommand('copy');
-          temp.remove();
-          if (!copied) { showToast('تعذّر النسخ تلقائياً؛ حدّد الكود وانسخه يدوياً.'); return; }
-          showToast('نُسخ كود Arduino.');
-        }
-      });
-
-      render();
-    })();
-  </script>
+    
+    
+    <script src="app.js"></script>
+    <script src="state.js"></script>
+    <script src="diagrams.js"></script>
+    <script src="sketches.js"></script>
 </body>
+
 </html>
