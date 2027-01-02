@@ -37,7 +37,7 @@ function registerGasProject() {
             return {
                 global: `const int gasPin = ${stateMemory.gas.pin};\nconst int gasAlarmPin = ${stateMemory.gas.buzzerPin};\nconst int gasThreshold = ${warning};   // عتبة التحذير، قراءة خام\nconst int gasDangerThreshold = ${danger};   // عتبة الخطر، قراءة خام\nint gasValue = 0;   // قراءة ADC من 0 إلى 1023`,
                 setup: `  Serial.begin(9600);\n  pinMode(gasPin, INPUT);\n  pinMode(gasAlarmPin, OUTPUT);`,
-                loop: `  gasValue = analogRead(gasPin);   // قراءة خرج AO (قراءة خام وليست ppm معايرة)\n  Serial.print("Gas raw: ");\n  Serial.print(gasValue);\n  Serial.print(" | Status: ");\n  if (gasValue >= gasDangerThreshold) {\n    Serial.println("DANGER");\n    tone(gasAlarmPin, 1500);\n  } else if (gasValue >= gasThreshold) {\n    Serial.println("WARNING");\n    tone(gasAlarmPin, 900);\n  } else {\n    Serial.println("SAFE");\n    noTone(gasAlarmPin);\n  }\n  delay(${delay});`
+                loop: `  gasValue = analogRead(gasPin);   // قراءة خرج AO (قراءة خام وليست ppm معايرة)\n  Serial.print("Gas raw: ");\n  Serial.print(gasValue);\n  Serial.print(" | Status: ");\n  if (gasValue >= gasDangerThreshold) {\n    Serial.println("DANGER");\n    tone(gasAlarmPin, 1500);\n  } else if (gasValue >= gasThreshold) {\n    Serial.println("WARNING");\n    tone(gasAlarmPin, 900);\n  } else {\n    Serial.println("SAFE");\n    noTone(gasAlarmPin);\n  }\n  // === FINAL PRINTED OUTPUT (ADDITIVE) ===\n  Serial.print("Final gasValue: "); Serial.println(gasValue);\n  Serial.print("Final alarm state: "); Serial.println(gasValue >= gasThreshold ? "ON" : "OFF");\n  delay(${delay});`
             };
         }
     };

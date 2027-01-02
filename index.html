@@ -67,8 +67,9 @@
                 العشوائي</button>
             <button class="nav-btn" id="btn-keypad" onclick="switchProject('keypad')">🔢 لوحة الأرقام 4×4
                 (Keypad)</button>
-            <button class="nav-btn" id="btn-merge" onclick="switchProject('merge')">🧩 دمج القطع في كود واحد</button>
-            <button class="nav-btn" id="btn-link" onclick="switchProject('link')">🔗 ربط القطع (مصدر ← مخرج)</button>
+            <button class="nav-btn" id="btn-workbench" onclick="switchProject('circuit')">🧩 مساحة التوصيل والدمج والربط</button>
+            <button class="nav-btn" id="btn-merge" style="display:none" onclick="switchProject('merge')">🧩 دمج القطع في كود واحد</button>
+            <button class="nav-btn" id="btn-link" style="display:none" onclick="switchProject('link')">🔗 ربط القطع (مصدر ← مخرج)</button>
         </div>
         <div class="nav-separator">🤖 الروبوت والمحركات</div>
         <div class="nav-group">
@@ -76,8 +77,9 @@
             <button class="nav-btn" id="btn-gear-ultra" onclick="switchProject('gear-ultra')">🚗 روبوت تجنب العوائق (Ultrasonic)</button>
             <button class="nav-btn" id="btn-irobs" onclick="switchProject('irobs')">🔴 مستشعر العقبات IR</button>
             <button class="nav-btn" id="btn-ir-remote" onclick="switchProject('ir-remote')">📡 ريموت IR (IRremote)</button>
+            <button class="nav-btn" id="btn-gyro" onclick="switchProject('gyro')">🧭 حساس الميل MPU6050</button>
             <button class="nav-btn" id="btn-robot-move" onclick="switchProject('robot-move')">🕹️ حركة الروبوت (F B L R S)</button>
-            <button class="nav-btn" id="btn-circuit" onclick="switchProject('circuit')">🔌 مولّد مخطط التوصيل</button>
+            <button class="nav-btn" id="btn-circuit" style="display:none" onclick="switchProject('circuit')">🔌 مولّد مخطط التوصيل</button>
         </div>
     </aside>
 
@@ -128,6 +130,16 @@
                     <div class="seg-control" id="mode-count"></div>
                 </div>
             </div>
+        </div>
+
+        <div class="workbench-tabs" id="workbench-tabs" style="display:none" role="tablist" aria-label="أدوات التوصيل والدمج والربط">
+            <button class="diagram-btn" id="workbench-tab-circuit" role="tab" onclick="switchProject('circuit')">🔌 مولد التوصيل</button>
+            <button class="diagram-btn" id="workbench-tab-merge" role="tab" onclick="switchProject('merge')">🧩 دمج القطع</button>
+            <button class="diagram-btn" id="workbench-tab-link" role="tab" onclick="switchProject('link')">🔗 ربط المصادر والمخارج</button>
+        </div>
+
+        <div class="exam-jump-bar">
+            <button class="diagram-btn" id="jump-exam-table" type="button" onclick="jumpToExamTable()">📋 جدول الامتحان</button>
         </div>
 
         <div class="wiring-container" id="wiring-block">
@@ -233,6 +245,21 @@
                 <pre><code id="code-loop"></code></pre>
             </div>
         </div>
+
+        <section class="naming-reference-card" id="naming-reference" aria-labelledby="naming-reference-title">
+            <div class="naming-reference-heading">
+                <h2 id="naming-reference-title">جدول الامتحان</h2>
+                <button class="diagram-btn" id="copy-naming-reference" type="button">📋 نسخ الجدول</button>
+            </div>
+            <div class="naming-reference-scroll">
+                <table class="naming-reference-table">
+                    <thead>
+                        <tr><th scope="col">المتغير / الرمز</th><th scope="col">الوظيفة / الشرط</th></tr>
+                    </thead>
+                    <tbody id="naming-reference-body"></tbody>
+                </table>
+            </div>
+        </section>
     
         <div class="diagram-card" id="ix-build-card" style="margin-top:24px">
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="diagram-btn" id="ix-build-btn" onclick="ixBuildToggle()">🔌 بناء دائرة كهربائية كاملة</button><button class="diagram-btn" onclick="ixFull('b')">⛶ ملء الشاشة</button></div>

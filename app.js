@@ -8,7 +8,7 @@ let currentProject = 'segment';
         const stateMemory = {
             'segment': { pinStart: '2', delay: '1000', count: '1' },
             'shift-reg': { dataPin: '11', latchPin: '12', clockPin: '13', delay: '1000', count: '1' },
-            'servo': { pin: '8', delay: '15' },
+            'servo': { pin: '8', delay: '15', angle: '90', mode: 'sweep' },
             'ldr': { pin: 'A0', delay: '100', alarmMode: 'off', alarmPin: '8', alarmThreshold: '700' },
             'dht': { pin: '7', delay: '2000', alarmMode: 'off', alarmPin: '8', alarmThreshold: '30' },
             'ultra': { trig: '11', echo: '12', delay: '200', alarmMode: 'off', alarmPin: '8', alarmThreshold: '20' },
@@ -20,8 +20,27 @@ let currentProject = 'segment';
             'serial-input': { pin: '8', cmdOn: 'A', cmdOff: '.ad', delay: '100' },
             'keypad': { r1: '9', r2: '8', r3: '7', r4: '6', c1: '5', c2: '4', c3: '3', c4: '2', hex: false },
             'pure-random': { min: '0', max: '180', delay: '1000' },
-            'lcd': { method: 'i2c', addr: '0x27', count: '1', addrs: {}, rs: '12', en: '11', d4: '5', d5: '4', d6: '3', d7: '2', cur: 0, curSym: 0, symbols: [], screens: [] }
+            'lcd': { method: 'i2c', addr: '0x27', count: '1', addrs: {}, rs: '12', en: '11', d4: '5', d5: '4', d6: '3', d7: '2', cur: 0, curSym: 0, symbols: [], screens: [] },
+            'gyro': { threshold: '30', delay: '200' }
         };
+
+        function setServoAngle(value) {
+            const parsed = Number(value);
+            const angle = Number.isFinite(parsed) ? Math.max(0, Math.min(180, Math.round(parsed))) : 0;
+            stateMemory.servo.angle = String(angle);
+            const percent = Math.floor(angle * 100 / 180);
+            const angleLabel = document.getElementById('servo-angle-value');
+            const percentLabel = document.getElementById('servo-percent-value');
+            if (angleLabel) angleLabel.textContent = angle + '°';
+            if (percentLabel) percentLabel.textContent = percent + '%';
+            renderProjectCode();
+        }
+
+        function setServoMode(mode) {
+            stateMemory.servo.mode = mode === 'manual' ? 'manual' : 'sweep';
+            document.getElementById('dynamic-inputs').innerHTML = projectDatabase.servo.buildControls();
+            renderProjectCode();
+        }
 
         function setPanelState(side, closed) {
             const isRight = side === 'right';
@@ -102,8 +121,8 @@ let currentProject = 'segment';
                 wiring: () => [],
                 buildControls: () => `
                     <div class="input-group"><label>عدد الشاشات:</label>${qStep(segCount(), 'setDisplayCount(segCount()-1)', 'setDisplayCount(segCount()+1)', 'setDisplayCount(parseInt(this.value)||1)')}</div>
-                    <div class="input-group"><label>أول منفذ (Pin Start = سيجمنت a، من 2 إلى 7):</label><input type="text" id="inp-seg-pin" value="${stateMemory['segment'].pinStart}" oninput="updateState('segment', 'pinStart', this.value)"></div>
-                    ${segCount() > 2 || segStart() + 7 * segCount() - 1 > 19 ? '<div class="reg-hint" style="color:#b45309">⚠️ التوصيل المباشر يحتاج 7 منافذ لكل شاشة، والأردوينو أونو ما بيكفي لهالعدد. الكود بيتولّد، لكن للتنفيذ الفعلي استخدم 74HC595 (3 منافذ فقط لأي عدد).</div>' : ''}<div class="input-group"><label>زمن التغيير التلقائي (ms):</label><input type="number" id="inp-seg-delay" value="${stateMemory['segment'].delay}" oninput="updateState('segment', 'delay', this.value)"></div>`,
+                    <div class="input-group"><label>أول منفذ (Pin Start = سيجمنت a، من 2 إلى 7):</label><input type="text" id="inp-seg-pin" value="${escapeHtml(stateMemory['segment'].pinStart)}" oninput="updateState('segment', 'pinStart', this.value)"></div>
+                    ${segCount() > 2 || segStart() + 7 * segCount() - 1 > 19 ? '<div class="reg-hint" style="color:#b45309">⚠️ التوصيل المباشر يحتاج 7 منافذ لكل شاشة، والأردوينو أونو ما بيكفي لهالعدد. الكود بيتولّد، لكن للتنفيذ الفعلي استخدم 74HC595 (3 منافذ فقط لأي عدد).</div>' : ''}<div class="input-group"><label>زمن التغيير التلقائي (ms):</label><input type="number" id="inp-seg-delay" value="${escapeHtml(stateMemory['segment'].delay)}" oninput="updateState('segment', 'delay', this.value)"></div>`,
                 generate: () => buildCode('seg', segCount(), { pinStart: segStart(), delay: stateMemory['segment'].delay })
             },
             'shift-reg': {
@@ -117,10 +136,10 @@ let currentProject = 'segment';
                 wiring: () => [],
                 buildControls: () => `
                     <div class="input-group"><label>عدد الشرائح / الشاشات:</label>${regStepperHtml()}</div>
-                    <div class="input-group"><label>منفذ البيانات (dataPin - SER الرجل 14):</label><input type="text" id="inp-sr-data" value="${stateMemory['shift-reg'].dataPin}" oninput="updateState('shift-reg', 'dataPin', this.value)"></div>
-                    <div class="input-group"><label>منفذ القفل (latchPin - RCLK الرجل 12):</label><input type="text" id="inp-sr-latch" value="${stateMemory['shift-reg'].latchPin}" oninput="updateState('shift-reg', 'latchPin', this.value)"></div>
-                    <div class="input-group"><label>منفذ الساعة (clockPin - SRCLK الرجل 11):</label><input type="text" id="inp-sr-clock" value="${stateMemory['shift-reg'].clockPin}" oninput="updateState('shift-reg', 'clockPin', this.value)"></div>
-                    <div class="input-group"><label>زمن التغيير التلقائي (ms):</label><input type="number" id="inp-sr-delay" value="${stateMemory['shift-reg'].delay}" oninput="updateState('shift-reg', 'delay', this.value)"></div>`,
+                    <div class="input-group"><label>منفذ البيانات (dataPin - SER الرجل 14):</label><input type="text" id="inp-sr-data" value="${escapeHtml(stateMemory['shift-reg'].dataPin)}" oninput="updateState('shift-reg', 'dataPin', this.value)"></div>
+                    <div class="input-group"><label>منفذ القفل (latchPin - RCLK الرجل 12):</label><input type="text" id="inp-sr-latch" value="${escapeHtml(stateMemory['shift-reg'].latchPin)}" oninput="updateState('shift-reg', 'latchPin', this.value)"></div>
+                    <div class="input-group"><label>منفذ الساعة (clockPin - SRCLK الرجل 11):</label><input type="text" id="inp-sr-clock" value="${escapeHtml(stateMemory['shift-reg'].clockPin)}" oninput="updateState('shift-reg', 'clockPin', this.value)"></div>
+                    <div class="input-group"><label>زمن التغيير التلقائي (ms):</label><input type="number" id="inp-sr-delay" value="${escapeHtml(stateMemory['shift-reg'].delay)}" oninput="updateState('shift-reg', 'delay', this.value)"></div>`,
                 generate: () => buildCode('shift', shiftCount(), stateMemory['shift-reg'])
             },
             'lcd': {
@@ -164,12 +183,16 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن حركة السيرفو (داخل void loop)',
                 wiring: () => ['• السلك البني/الأسود: للأرضي GND.', '• السلك الأحمر: للطاقة 5V.', '• السلك البرتقالي: إشارة المنفذ المحدد.'],
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ إشارة السيرفو:</label><input type="text" id="inp-servo-pin" value="${stateMemory['servo'].pin}" oninput="updateState('servo', 'pin', this.value)"></div>
-                    <div class="input-group"><label>سرعة الخطوة (delay ms):</label><input type="number" id="inp-servo-delay" value="${stateMemory['servo'].delay}" oninput="updateState('servo', 'delay', this.value)"></div>`,
+                    <div class="input-group"><label>وضع الحركة:</label><select onchange="setServoMode(this.value)"><option value="sweep" ${stateMemory.servo.mode === 'sweep' ? 'selected' : ''}>مسح تلقائي 0°–180°</option><option value="manual" ${stateMemory.servo.mode === 'manual' ? 'selected' : ''}>زاوية محددة</option></select></div>
+                    <div class="input-group"><label>الزاوية / المعاينة:</label><input type="range" min="0" max="180" value="${escapeHtml(stateMemory.servo.angle)}" ${stateMemory.servo.mode === 'sweep' ? 'disabled' : ''} oninput="setServoAngle(this.value)"><div><code id="servo-angle-value">${escapeHtml(stateMemory.servo.angle)}°</code> · <code id="servo-percent-value">${Math.floor((parseInt(stateMemory.servo.angle, 10) || 0) * 100 / 180)}%</code></div></div>
+                    <div class="input-group"><label>منفذ إشارة السيرفو:</label><input type="text" id="inp-servo-pin" value="${escapeHtml(stateMemory['servo'].pin)}" oninput="updateState('servo', 'pin', this.value)"></div>
+                    <div class="input-group"><label>سرعة الخطوة (delay ms):</label><input type="number" id="inp-servo-delay" value="${escapeHtml(stateMemory['servo'].delay)}" oninput="updateState('servo', 'delay', this.value)"></div>`,
                 generate: () => ({
-                    global: `#include <Servo.h>\n\nServo baseServo;\nconst int servoPin = ${stateMemory['servo'].pin};`,
-                    setup: `  baseServo.attach(servoPin);\n  baseServo.write(0);\n  delay(500);`,
-                    loop: `  for (int angle = 0; angle <= 180; angle++) {\n    baseServo.write(angle);\n    delay(${stateMemory['servo'].delay});\n  }`
+                    global: `#include <Servo.h>\n\nServo baseServo;\nconst int servoPin = ${stateMemory['servo'].pin};\nint angle = ${Math.max(0, Math.min(180, parseInt(stateMemory.servo.angle, 10) || 0))};\nint servoPercent = (angle * 100) / 180;`,
+                    setup: `  Serial.begin(115200);\n  baseServo.attach(servoPin);\n  baseServo.write(angle);`,
+                    loop: stateMemory.servo.mode === 'manual'
+                        ? `  angle = constrain(${Math.max(0, Math.min(180, parseInt(stateMemory.servo.angle, 10) || 0))}, 0, 180);\n  servoPercent = (angle * 100) / 180;\n  baseServo.write(angle);\n  Serial.print("angle="); Serial.print(angle); Serial.print(" deg, percent="); Serial.print(servoPercent); Serial.println("%");\n  delay(${stateMemory['servo'].delay});`
+                        : `  for (angle = 0; angle <= 180; angle++) {\n    servoPercent = (angle * 100) / 180;\n    baseServo.write(angle);\n    Serial.print("angle="); Serial.print(angle); Serial.print(" deg, percent="); Serial.print(servoPercent); Serial.println("%");\n    delay(${stateMemory['servo'].delay});\n  }`
                 })
             },
             'ldr': {
@@ -182,14 +205,14 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن قراءة الضوء (داخل void loop)',
                 wiring: () => ['• الطرف الأول للحساس: لخط الطاقة 5V.', '• الطرف الثاني: للمنفذ المختار.'].concat(sensorAlarmWiring('ldr')),
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ القراءة:</label><input type="text" id="inp-ldr-pin" value="${stateMemory['ldr'].pin}" oninput="updateState('ldr', 'pin', this.value)"></div>
-                    <div class="input-group"><label>معدل تكرار البث (delay ms):</label><input type="number" id="inp-ldr-delay" value="${stateMemory['ldr'].delay}" oninput="updateState('ldr', 'delay', this.value)"></div>
+                    <div class="input-group"><label>منفذ القراءة:</label><input type="text" id="inp-ldr-pin" value="${escapeHtml(stateMemory['ldr'].pin)}" oninput="updateState('ldr', 'pin', this.value)"></div>
+                    <div class="input-group"><label>معدل تكرار البث (delay ms):</label><input type="number" id="inp-ldr-delay" value="${escapeHtml(stateMemory['ldr'].delay)}" oninput="updateState('ldr', 'delay', this.value)"></div>
                     ${sensorAlarmControls('ldr')}`,
                 generate: () => appendSensorAlarm('ldr', ({
                     global: `const int ldrPin = ${stateMemory['ldr'].pin};\nint ldrValue = 0;`,
                     setup: `  Serial.begin(9600);\n  pinMode(ldrPin, INPUT);`,
-                    loop: `  ldrValue = analogRead(ldrPin);\n  Serial.println(ldrValue);\n  delay(${stateMemory['ldr'].delay});`
-                }), `ldrValue >= ${stateMemory['ldr'].alarmThreshold}`)
+                    loop: `  ldrValue = analogRead(ldrPin);\n  Serial.println(ldrValue);\n  const int lightValue = ldrValue;\n  // === FINAL PRINTED OUTPUT (ADDITIVE) ===\n  Serial.print("Final lightValue: "); Serial.println(lightValue);\n  delay(${stateMemory['ldr'].delay});`
+                }), `lightValue >= ${stateMemory['ldr'].alarmThreshold}`)
             },
             'dht': {
                 title: 'مستشعر الحرارة والرطوبة المناخي (DHT11)',
@@ -201,14 +224,14 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن بث الحرارة (داخل void loop)',
                 wiring: () => ['• الطرف اليمين: طاقة 5V.', '• الطرف الأوسط (DATA): للمنفذ المحدد.', '• الطرف اليسار: أرضي GND.'].concat(sensorAlarmWiring('dht')),
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ إشارة الـ DHT:</label><input type="text" id="inp-dht-pin" value="${stateMemory['dht'].pin}" oninput="updateState('dht', 'pin', this.value)"></div>
-                    <div class="input-group"><label>زمن الانتظار (delay ms):</label><input type="number" id="inp-dht-delay" value="${stateMemory['dht'].delay}" oninput="updateState('dht', 'delay', this.value)"></div>
+                    <div class="input-group"><label>منفذ إشارة الـ DHT:</label><input type="text" id="inp-dht-pin" value="${escapeHtml(stateMemory['dht'].pin)}" oninput="updateState('dht', 'pin', this.value)"></div>
+                    <div class="input-group"><label>زمن الانتظار (delay ms):</label><input type="number" id="inp-dht-delay" value="${escapeHtml(stateMemory['dht'].delay)}" oninput="updateState('dht', 'delay', this.value)"></div>
                     ${sensorAlarmControls('dht')}`,
                 generate: () => appendSensorAlarm('dht', ({
                     global: `#include <DHT.h>\n#define DHTPIN ${stateMemory['dht'].pin}\n#define DHTTYPE DHT11\nDHT dht(DHTPIN, DHTTYPE);`,
                     setup: `  Serial.begin(9600);\n  dht.begin();`,
-                    loop: `  float t = dht.readTemperature();\n  Serial.println(t);\n  delay(${stateMemory['dht'].delay});`
-                }), `!isnan(t) && t >= ${stateMemory['dht'].alarmThreshold}`)
+                    loop: `  float t = dht.readTemperature();\n  Serial.println(t);\n  const float temperature = t;\n  const float humidity = dht.readHumidity();\n  // === FINAL PRINTED OUTPUT (ADDITIVE) ===\n  if (!isnan(temperature) && !isnan(humidity)) {\n    Serial.print("Final temperature (C): "); Serial.println(temperature);\n    Serial.print("Final humidity (%): "); Serial.println(humidity);\n  }\n  delay(${stateMemory['dht'].delay});`
+                }), `!isnan(temperature) && temperature >= ${stateMemory['dht'].alarmThreshold}`)
             },
             'ultra': {
                 title: 'مستشعر المسافة الأمامي (Ultrasonic HC-SR04)',
@@ -220,15 +243,15 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن قياس المسافة (داخل void loop)',
                 wiring: () => ['• طرف GND: للأرضي.', '• طرفا Trig و Echo: للمنافذ المحددة.', '• طرف VCC: لـ 5V.'].concat(sensorAlarmWiring('ultra')),
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ مرسل النبضات (Trig):</label><input type="text" id="inp-ultra-trig" value="${stateMemory['ultra'].trig}" oninput="updateState('ultra', 'trig', this.value)"></div>
-                    <div class="input-group"><label>منفذ مستقبل الصدى (Echo):</label><input type="text" id="inp-ultra-echo" value="${stateMemory['ultra'].echo}" oninput="updateState('ultra', 'echo', this.value)"></div>
-                    <div class="input-group"><label>نافذة دورة القياس (delay ms):</label><input type="number" id="inp-ultra-delay" value="${stateMemory['ultra'].delay}" oninput="updateState('ultra', 'delay', this.value)"></div>
+                    <div class="input-group"><label>منفذ مرسل النبضات (Trig):</label><input type="text" id="inp-ultra-trig" value="${escapeHtml(stateMemory['ultra'].trig)}" oninput="updateState('ultra', 'trig', this.value)"></div>
+                    <div class="input-group"><label>منفذ مستقبل الصدى (Echo):</label><input type="text" id="inp-ultra-echo" value="${escapeHtml(stateMemory['ultra'].echo)}" oninput="updateState('ultra', 'echo', this.value)"></div>
+                    <div class="input-group"><label>نافذة دورة القياس (delay ms):</label><input type="number" id="inp-ultra-delay" value="${escapeHtml(stateMemory['ultra'].delay)}" oninput="updateState('ultra', 'delay', this.value)"></div>
                     ${sensorAlarmControls('ultra')}`,
                 generate: () => appendSensorAlarm('ultra', ({
                     global: `const int trigPin = ${stateMemory['ultra'].trig};\nconst int echoPin = ${stateMemory['ultra'].echo};\nlong duration; int distance;`,
                     setup: `  pinMode(trigPin, OUTPUT); pinMode(echoPin, INPUT);\n  Serial.begin(9600);`,
-                    loop: `  digitalWrite(trigPin, LOW); delayMicroseconds(2);\n  digitalWrite(trigPin, HIGH); delayMicroseconds(10); digitalWrite(trigPin, LOW);\n  duration = pulseIn(echoPin, HIGH);\n  distance = duration * 0.0343 / 2;\n  Serial.println(distance);\n  delay(${stateMemory['ultra'].delay});`
-                }), `distance > 0 && distance <= ${stateMemory['ultra'].alarmThreshold}`)
+                    loop: `  digitalWrite(trigPin, LOW); delayMicroseconds(2);\n  digitalWrite(trigPin, HIGH); delayMicroseconds(10); digitalWrite(trigPin, LOW);\n  duration = pulseIn(echoPin, HIGH);\n  distance = duration * 0.0343 / 2;\n  Serial.println(distance);\n  const int distanceCm = distance;\n  // === FINAL PRINTED OUTPUT (ADDITIVE) ===\n  Serial.print("Final distanceCm (cm): "); Serial.println(distanceCm);\n  delay(${stateMemory['ultra'].delay});`
+                }), `distanceCm > 0 && distanceCm <= ${stateMemory['ultra'].alarmThreshold}`)
             },
             'pir': {
                 title: 'مستشعر رصد الحركة (PIR Motion Sensor)',
@@ -240,14 +263,14 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن فحص الحركة (داخل void loop)',
                 wiring: () => ['• طرف GND: للأرضي.', '• طرف VCC: لـ 5V.', '• طرف Signal: للمنفذ المحدد.'].concat(sensorAlarmWiring('pir')),
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ إشارة الحساس:</label><input type="text" id="inp-pir-pin" value="${stateMemory['pir'].pin}" oninput="updateState('pir', 'pin', this.value)"></div>
-                    <div class="input-group"><label>معدل الفحص (delay ms):</label><input type="number" id="inp-pir-delay" value="${stateMemory['pir'].delay}" oninput="updateState('pir', 'delay', this.value)"></div>
+                    <div class="input-group"><label>منفذ إشارة الحساس:</label><input type="text" id="inp-pir-pin" value="${escapeHtml(stateMemory['pir'].pin)}" oninput="updateState('pir', 'pin', this.value)"></div>
+                    <div class="input-group"><label>معدل الفحص (delay ms):</label><input type="number" id="inp-pir-delay" value="${escapeHtml(stateMemory['pir'].delay)}" oninput="updateState('pir', 'delay', this.value)"></div>
                     ${sensorAlarmControls('pir')}`,
                 generate: () => appendSensorAlarm('pir', ({
                     global: `const int pirPin = ${stateMemory['pir'].pin};\nint motionState = 0;`,
                     setup: `  Serial.begin(9600);\n  pinMode(pirPin, INPUT);`,
-                    loop: `  motionState = digitalRead(pirPin);\n  if (motionState == HIGH) { Serial.println("Motion!"); }\n  delay(${stateMemory['pir'].delay});`
-                }), 'motionState == HIGH')
+                    loop: `  motionState = digitalRead(pirPin);\n  if (motionState == HIGH) { Serial.println("Motion!"); }\n  const bool motion = motionState == HIGH;\n  // === FINAL PRINTED OUTPUT (ADDITIVE) ===\n  Serial.print("Final motion: "); Serial.println(motion ? "true" : "false");\n  delay(${stateMemory['pir'].delay});`
+                }), 'motion')
             },
             'keypad': {
                 title: 'لوحة الأرقام 4×4 (Keypad)',
@@ -271,9 +294,9 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن رنين الزمور (داخل void loop)',
                 wiring: () => ['• الطرف الطويل (الموجب): للمنفذ المختار.', '• الطرف القصير (السالب): للأرضي GND.'],
                 buildControls: () => `
-                    ${buzzModeBar('buzzer')}<div class="input-group"><label>منفذ الزمور:</label><input type="text" id="inp-buzzer-pin" value="${stateMemory['buzzer'].pin}" oninput="updateState('buzzer', 'pin', this.value)"></div>
-                    <div class="input-group"><label>طول النغمة (ms):</label><input type="number" id="inp-buzzer-dur" value="${stateMemory['buzzer'].duration}" oninput="updateState('buzzer', 'duration', this.value)"></div>
-                    <div class="input-group"><label>زمن السكون (delay ms):</label><input type="number" id="inp-buzzer-delay" value="${stateMemory['buzzer'].delay}" oninput="updateState('buzzer', 'delay', this.value)"></div>`,
+                    ${buzzModeBar('buzzer')}<div class="input-group"><label>منفذ الزمور:</label><input type="text" id="inp-buzzer-pin" value="${escapeHtml(stateMemory['buzzer'].pin)}" oninput="updateState('buzzer', 'pin', this.value)"></div>
+                    <div class="input-group"><label>طول النغمة (ms):</label><input type="number" id="inp-buzzer-dur" value="${escapeHtml(stateMemory['buzzer'].duration)}" oninput="updateState('buzzer', 'duration', this.value)"></div>
+                    <div class="input-group"><label>زمن السكون (delay ms):</label><input type="number" id="inp-buzzer-delay" value="${escapeHtml(stateMemory['buzzer'].delay)}" oninput="updateState('buzzer', 'delay', this.value)"></div>`,
                 generate: () => ({
                     global: `const int buzzerPin = ${stateMemory['buzzer'].pin};`,
                     setup: `  pinMode(buzzerPin, OUTPUT);`,
@@ -290,8 +313,8 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن نبض الصمام (داخل void loop)',
                 wiring: () => ['• الطرف الطويل (الموجب): للمنفذ PWM المحدد.', '• الطرف القصير: للأرضي عبر مقاومة.'],
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ الإضاءة:</label><input type="text" id="inp-led-pin" value="${stateMemory['led'].pin}" oninput="updateState('led', 'pin', this.value)"></div>
-                    <div class="input-group"><label>تأخير التدرج (delay ms):</label><input type="number" id="inp-led-delay" value="${stateMemory['led'].delay}" oninput="updateState('led', 'delay', this.value)"></div>`,
+                    <div class="input-group"><label>منفذ الإضاءة:</label><input type="text" id="inp-led-pin" value="${escapeHtml(stateMemory['led'].pin)}" oninput="updateState('led', 'pin', this.value)"></div>
+                    <div class="input-group"><label>تأخير التدرج (delay ms):</label><input type="number" id="inp-led-delay" value="${escapeHtml(stateMemory['led'].delay)}" oninput="updateState('led', 'delay', this.value)"></div>`,
                 generate: () => ({
                     global: `const int ledPin = ${stateMemory['led'].pin};`,
                     setup: `  pinMode(ledPin, OUTPUT);`,
@@ -308,12 +331,12 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن التبديل بين الألوان (داخل void loop)',
                 wiring: () => ['• الأطراف الثلاثة الجانبية: للأحمر، الأخضر، والأزرق.', '• الطرف الطويل المشترك: للأرضي أو الطاقة.'],
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ الأحمر (PWM):</label><input type="text" id="inp-rgb-r" value="${stateMemory['rgb'].redPin}" oninput="updateState('rgb', 'redPin', this.value)"></div>
-                    <div class="input-group"><label>منفذ الأخضر (PWM):</label><input type="text" id="inp-rgb-g" value="${stateMemory['rgb'].greenPin}" oninput="updateState('rgb', 'greenPin', this.value)"></div>
-                    <div class="input-group"><label>منفذ الأزرق (PWM):</label><input type="text" id="inp-rgb-b" value="${stateMemory['rgb'].bluePin}" oninput="updateState('rgb', 'bluePin', this.value)"></div>
-                    <div class="input-group"><label>زمن التنقل (delay ms):</label><input type="number" id="inp-rgb-delay" value="${stateMemory['rgb'].delay}" oninput="updateState('rgb', 'delay', this.value)"></div>`,
+                    <div class="input-group"><label>منفذ الأحمر (PWM):</label><input type="text" id="inp-rgb-r" value="${escapeHtml(stateMemory['rgb'].redPin)}" oninput="updateState('rgb', 'redPin', this.value)"></div>
+                    <div class="input-group"><label>منفذ الأخضر (PWM):</label><input type="text" id="inp-rgb-g" value="${escapeHtml(stateMemory['rgb'].greenPin)}" oninput="updateState('rgb', 'greenPin', this.value)"></div>
+                    <div class="input-group"><label>منفذ الأزرق (PWM):</label><input type="text" id="inp-rgb-b" value="${escapeHtml(stateMemory['rgb'].bluePin)}" oninput="updateState('rgb', 'bluePin', this.value)"></div>
+                    <div class="input-group"><label>زمن التنقل (delay ms):</label><input type="number" id="inp-rgb-delay" value="${escapeHtml(stateMemory['rgb'].delay)}" oninput="updateState('rgb', 'delay', this.value)"></div>`,
                 generate: () => ({
-                    global: `const int redPin = ${stateMemory['rgb'].redPin};\nconst int greenPin = ${stateMemory['rgb'].greenPin};\nconst int bluePin = ${stateMemory['rgb'].bluePin};\n\nvoid setColor(int r, int g, int b) {\n  analogWrite(redPin, r);\n  analogWrite(greenPin, g);\n  analogWrite(bluePin, b);\n}`,
+                    global: `const int redPin = ${stateMemory['rgb'].redPin};\nconst int greenPin = ${stateMemory['rgb'].greenPin};\nconst int bluePin = ${stateMemory['rgb'].bluePin};\n\nvoid setColor(int red, int green, int blue) {\n  analogWrite(redPin, constrain(red, 0, 255));\n  analogWrite(greenPin, constrain(green, 0, 255));\n  analogWrite(bluePin, constrain(blue, 0, 255));\n}`,
                     setup: `  pinMode(redPin, OUTPUT); pinMode(greenPin, OUTPUT); pinMode(bluePin, OUTPUT);`,
                     loop: `  setColor(255, 0, 0); delay(${stateMemory['rgb'].delay});\n  setColor(0, 255, 0); delay(${stateMemory['rgb'].delay});`
                 })
@@ -328,12 +351,12 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن فحص حالة الزر (داخل void loop)',
                 wiring: () => ['• طرف الزر الأول: للمنفذ المحدد.', '• طرف الزر الثاني: للأرضي GND.'],
                 buildControls: () => `
-                    <div class="input-group"><label>منفذ الزر:</label><input type="text" id="inp-btn-pin" value="${stateMemory['button'].btnPin}" oninput="updateState('button', 'btnPin', this.value)"></div>
-                    <div class="input-group"><label>منفذ المصباح:</label><input type="text" id="inp-btnled-pin" value="${stateMemory['button'].ledPin}" oninput="updateState('button', 'ledPin', this.value)"></div>`,
+                    <div class="input-group"><label>منفذ الزر:</label><input type="text" id="inp-btn-pin" value="${escapeHtml(stateMemory['button'].btnPin)}" oninput="updateState('button', 'btnPin', this.value)"></div>
+                    <div class="input-group"><label>منفذ المصباح:</label><input type="text" id="inp-btnled-pin" value="${escapeHtml(stateMemory['button'].ledPin)}" oninput="updateState('button', 'ledPin', this.value)"></div>`,
                 generate: () => ({
-                    global: `const int btnPin = ${stateMemory['button'].btnPin};\nconst int ledPin = ${stateMemory['button'].ledPin};\nint state = 0;`,
+                    global: `const int btnPin = ${stateMemory['button'].btnPin};\nconst int ledPin = ${stateMemory['button'].ledPin};\nint buttonState = HIGH;`,
                     setup: `  pinMode(ledPin, OUTPUT); pinMode(btnPin, INPUT_PULLUP);`,
-                    loop: `  state = digitalRead(btnPin);\n  if (state == LOW) { digitalWrite(ledPin, HIGH); } else { digitalWrite(ledPin, LOW); }`
+                    loop: `  buttonState = digitalRead(btnPin);\n  if (buttonState == HIGH) { digitalWrite(ledPin, LOW); }   // الزر غير مضغوط\n  if (buttonState == LOW) { digitalWrite(ledPin, HIGH); }   // الزر مضغوط`
                 })
             },
             'serial-input': {
@@ -346,10 +369,10 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن مقارنة النصوص (داخل void loop)',
                 wiring: () => ['• الطرف الموجب للزمور يتصل بالمنفذ الحر المختار.'],
                 buildControls: () => `
-                    ${buzzModeBar('serial-input')}<div class="input-group"><label>منفذ الزمور:</label><input type="text" id="param-si-pin" value="${stateMemory['serial-input'].pin}" oninput="updateState('serial-input', 'pin', this.value)"></div>
-                    <div class="input-group"><label>نص الشرط الأول:</label><input type="text" id="param-cmd-on" value="${stateMemory['serial-input'].cmdOn}" oninput="updateState('serial-input', 'cmdOn', this.value)"></div>
-                    <div class="input-group"><label>نص الشرط الثاني:</label><input type="text" id="param-cmd-off" value="${stateMemory['serial-input'].cmdOff}" oninput="updateState('serial-input', 'cmdOff', this.value)"></div>
-                    <div class="input-group"><label>سرعة الهزة (ms):</label><input type="number" id="param-si-delay" value="${stateMemory['serial-input'].delay}" oninput="updateState('serial-input', 'delay', this.value)"></div>`,
+                    ${buzzModeBar('serial-input')}<div class="input-group"><label>منفذ الزمور:</label><input type="text" id="param-si-pin" value="${escapeHtml(stateMemory['serial-input'].pin)}" oninput="updateState('serial-input', 'pin', this.value)"></div>
+                    <div class="input-group"><label>نص الشرط الأول:</label><input type="text" id="param-cmd-on" value="${escapeHtml(stateMemory['serial-input'].cmdOn)}" oninput="updateState('serial-input', 'cmdOn', this.value)"></div>
+                    <div class="input-group"><label>نص الشرط الثاني:</label><input type="text" id="param-cmd-off" value="${escapeHtml(stateMemory['serial-input'].cmdOff)}" oninput="updateState('serial-input', 'cmdOff', this.value)"></div>
+                    <div class="input-group"><label>سرعة الهزة (ms):</label><input type="number" id="param-si-delay" value="${escapeHtml(stateMemory['serial-input'].delay)}" oninput="updateState('serial-input', 'delay', this.value)"></div>`,
                 generate: () => ({
                     global: `const int buzzerPin = ${stateMemory['serial-input'].pin};\nString inputCommand = "";`,
                     setup: `  Serial.begin(9600);\n  pinMode(buzzerPin, OUTPUT);`,
@@ -366,9 +389,9 @@ let currentProject = 'segment';
                 loopTitle: '🔄 متن توليد النطاقات (داخل void loop)',
                 wiring: () => ['• يوصى بترك المنفذ التماثلي A5 حراً ليعمل كـ Antenna لتوليد قيم مشوشة وعشوائية.'],
                 buildControls: () => `
-                    <div class="input-group"><label>أقل قيمة:</label><input type="number" id="param-rand-min" value="${stateMemory['pure-random'].min}" oninput="updateState('pure-random', 'min', this.value)"></div>
-                    <div class="input-group"><label>أعلى قيمة:</label><input type="number" id="param-rand-max" value="${stateMemory['pure-random'].max}" oninput="updateState('pure-random', 'max', this.value)"></div>
-                    <div class="input-group"><label>معدل التوليد (ms):</label><input type="number" id="param-rand-delay" value="${stateMemory['pure-random'].delay}" oninput="updateState('pure-random', 'delay', this.value)"></div>`,
+                    <div class="input-group"><label>أقل قيمة:</label><input type="number" id="param-rand-min" value="${escapeHtml(stateMemory['pure-random'].min)}" oninput="updateState('pure-random', 'min', this.value)"></div>
+                    <div class="input-group"><label>أعلى قيمة:</label><input type="number" id="param-rand-max" value="${escapeHtml(stateMemory['pure-random'].max)}" oninput="updateState('pure-random', 'max', this.value)"></div>
+                    <div class="input-group"><label>معدل التوليد (ms):</label><input type="number" id="param-rand-delay" value="${escapeHtml(stateMemory['pure-random'].delay)}" oninput="updateState('pure-random', 'delay', this.value)"></div>`,
                 generate: () => ({
                     global: `int generatedValue;`,
                     setup: `  Serial.begin(9600);\n  randomSeed(analogRead(A5));`,
@@ -515,36 +538,135 @@ let currentProject = 'segment';
             }
             return 'سطر من كود القطعة';
         }
-        function mergeBuild() {   // يبني global / setup / loop المدمجة من القطع المحددة
-            const used = new Set(), out = { global: [], setup: [], loop: [] }, includes = [];
-            let needSerial = false;
-            mergeInsts().forEach(p => {
-                const g = mergeWith(p.id, p.k, () => projectDatabase[p.id].generate()), share = mergeShares(p.id);   // share: يستخدم زمور القطعة الأخرى
-                const ren = {};
-                const sfx = '_' + p.id.replace(/[^a-z0-9]/gi, '') + (p.k > 1 ? p.k : '');   // لاحقة تميّز النسخ الإضافية (مثال: servoPin_servo2)
-                p.names.filter(n => !(share && n === 'buzzerPin')).forEach(n => { if (p.k > 1 || used.has(n)) { ren[n] = n + sfx; used.add(ren[n]); } else used.add(n); });
-                if (p.k > 1) (MERGE_LOCALS[p.id] || []).forEach(n => { ren[n] = n + sfx; });
-                const fix = l => Object.keys(ren).reduce((s, n) => s.replace(new RegExp('\\b' + n + '\\b', 'g'), ren[n]), l);
+        function stripCppComments(source) {
+            let out = '', quote = '', escaped = false, lineComment = false, blockComment = false;
+            for (let i = 0; i < source.length; i++) {
+                const ch = source[i], next = source[i + 1];
+                if (lineComment) {
+                    if (ch === '\n') { lineComment = false; out += ch; }
+                    continue;
+                }
+                if (blockComment) {
+                    if (ch === '*' && next === '/') { blockComment = false; i++; }
+                    else if (ch === '\n') out += ch;
+                    continue;
+                }
+                if (escaped) { out += ch; escaped = false; continue; }
+                if (quote) {
+                    out += ch;
+                    if (ch === '\\') escaped = true;
+                    else if (ch === quote) quote = '';
+                    continue;
+                }
+                if (ch === '"' || ch === "'") { quote = ch; out += ch; continue; }
+                if (ch === '/' && next === '/') { lineComment = true; i++; continue; }
+                if (ch === '/' && next === '*') { blockComment = true; i++; continue; }
+                out += ch;
+            }
+            return out;
+        }
+        function collectCppNames(source) {
+            const names = new Set();
+            const declaration = /\b(?:const\s+|static\s+|volatile\s+|unsigned\s+|signed\s+|long\s+|short\s+)*(?:byte|bool|boolean|char|int|long|float|double|String|Servo|DHT|Keypad|uint8_t|size_t)\s+([^;{}]+);/g;
+            let match;
+            while ((match = declaration.exec(source))) {
+                const declarators = match[1].split(/,(?![^()]*\))/);
+                declarators.forEach(item => {
+                    const name = /^\s*\*?\s*([A-Za-z_]\w*)/.exec(item);
+                    if (name) names.add(name[1]);
+                });
+            }
+            const functions = /^\s*(?:(?:static|inline|constexpr|unsigned|signed|long|short)\s+)*(?:void|bool|boolean|char|int|long|float|double|String|byte|uint8_t|size_t)\s+([A-Za-z_]\w*)\s*\(/gm;
+            while ((match = functions.exec(source))) names.add(match[1]);
+            const macros = /^\s*#define\s+([A-Za-z_]\w*)/gm;
+            while ((match = macros.exec(source))) names.add(match[1]);
+            return names;
+        }
+        function collectCppPinValues(source) {
+            const values = {};
+            const declarations = /^\s*(?:const\s+(?:byte|int|uint8_t)\s+([A-Za-z_]\w*)\s*=\s*([^;]+);|#define\s+([A-Za-z_]\w*)\s+([^\s;]+))/gm;
+            let match;
+            while ((match = declarations.exec(source))) values[match[1] || match[3]] = (match[2] || match[4]).trim();
+            return values;
+        }
+        const CPP_EXTERNAL_NAMES = new Set([
+            'Serial', 'HIGH', 'LOW', 'INPUT', 'INPUT_PULLUP', 'OUTPUT', 'LED_BUILTIN', 'DHT11',
+            'constrain', 'map', 'min', 'max', 'delay', 'delayMicroseconds', 'millis', 'micros',
+            'analogRead', 'digitalRead', 'analogWrite', 'digitalWrite', 'pulseIn', 'tone', 'noTone',
+            'random', 'randomSeed', 'isnan', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5'
+        ]);
+        function renameCppNames(source, names) {
+            return source.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_]\w*/g, (token, offset, text) => {
+                if (token[0] === '"' || token[0] === "'") return token;
+                if (CPP_EXTERNAL_NAMES.has(token) || /\.\s*$/.test(text.slice(0, offset))) return token;
+                return names[token] || token;
+            });
+        }
+        function combineGeneratedParts(parts) {
+            const used = new Set(), out = { global: [], setup: [], loop: [] }, includes = [], pinModes = [], pinModeKeys = new Set();
+            const serialBauds = [];
+            parts.forEach(p => {
+                const g = p.generate();
+                const sections = Object.fromEntries(['global', 'setup', 'loop'].map(sec => [sec, stripCppComments(g[sec] || '')]));
+                const pinValues = collectCppPinValues(sections.global);
+                const symbols = new Set([...p.names, ...(MERGE_LOCALS[p.id] || []), ...collectCppNames(Object.values(sections).join('\n'))]);
+                const ren = {}, sfx = '_' + p.id.replace(/[^a-z0-9]/gi, '') + (p.k > 1 ? p.k : '');
+                symbols.forEach(name => {
+                    if (p.shared && name === 'buzzerPin') return;
+                    if (p.k > 1 || used.has(name)) ren[name] = name + sfx;
+                    used.add(ren[name] || name);
+                });
+                const fix = source => renameCppNames(source, ren);
                 ['global', 'setup', 'loop'].forEach(sec => {
-                    const lines = [('// ===== ' + p.name + (share ? ' (نفس الزمور بدون توصيل إضافي)' : '') + ' =====')];
-                    g[sec].split('\n').forEach(l => {
-                        if (!l.trim() && lines.length === 1) return;   // تجاهل السطر الفارغ في بداية القطعة
-                        if (share && (/^const int buzzerPin\b/.test(l.trim()) || l.trim() === 'pinMode(buzzerPin, OUTPUT);')) return;   // الزمور معرّف مسبقاً
-                        if (/^#include/.test(l.trim())) { if (!includes.some(i => i.t === l.trim())) includes.push({ t: l.trim(), c: arComment(l) }); return; }
-                        if (sec === 'setup' && l.trim() === 'Serial.begin(9600);') { needSerial = true; return; }
-                        const c = l.includes('//') ? '' : arComment(l);   // لا نكرر التعليق إذا كان السطر يحمل تعليقه
-                        lines.push(fix(l) + (c ? '   // ' + c : ''));
+                    const pins = p.pins().map(([name, pin]) => `${name}:${pin}`).join(', ');
+                    const lines = sec === 'global' ? [`// ${p.name}${pins ? ' | ' + pins : ''}`] : [];
+                    let code = fix(sections[sec]);
+                    if (sec === 'setup') {
+                        code = code.replace(/\bSerial\.begin\(\s*(\d+)\s*\)\s*;/g, (call, rate) => {
+                            serialBauds.push(+rate);
+                            return '';
+                        });
+                        code = code.replace(/\bpinMode\(\s*([^,]+)\s*,\s*(INPUT_PULLUP|INPUT|OUTPUT)\s*\)\s*;/g, (call, pinName, mode) => {
+                            const pinSymbol = pinName.trim();
+                            const physicalPin = Object.keys(pinValues).find(name => (ren[name] || name) === pinSymbol);
+                            const key = `${String(physicalPin ? pinValues[physicalPin] : pinSymbol).trim().toUpperCase()}:${mode}`;
+                            if (!pinModeKeys.has(key)) {
+                                pinModeKeys.add(key);
+                                pinModes.push(`pinMode(${pinSymbol}, ${mode});`);
+                            }
+                            return '';
+                        });
+                    }
+                    code.split('\n').forEach(sourceLine => {
+                        const l = sourceLine.trimEnd(), trimmed = l.trim();
+                        if (!trimmed) return;
+                        if (p.shared && (/^const int buzzerPin\b/.test(trimmed) || trimmed === 'pinMode(buzzerPin, OUTPUT);')) return;
+                        if (/^#include\b/.test(trimmed)) { if (!includes.includes(trimmed)) includes.push(trimmed); return; }
+                        lines.push(l);
                     });
-                    out[sec].push(lines.join('\n'));
+                    if (lines.length) out[sec].push(lines.join('\n'));
                 });
             });
-            if (!out.global.length) return { global: '// اختر قطعة أو أكثر من لوحة التحكم اليسرى', setup: '', loop: '' };
-            const inc = includes.map(i => i.t + '   // ' + i.c).join('\n');
+            if (!out.global.length) return { global: '', setup: '', loop: '' };
+            const inc = includes.join('\n');
+            const baud = serialBauds.length ? Math.max(...serialBauds) : 9600;
             return {
                 global: (inc ? inc + '\n\n' : '') + out.global.join('\n\n'),
-                setup: (needSerial ? '  Serial.begin(9600);   // تشغيل الاتصال التسلسلي (مرة واحدة فقط)\n\n' : '') + out.setup.join('\n\n'),
+                setup: [
+                    serialBauds.length ? `  Serial.begin(${baud});` : '',
+                    ...pinModes.map(mode => `  ${mode}`),
+                    out.setup.join('\n\n')
+                ].filter(Boolean).join('\n\n'),
                 loop: out.loop.join('\n\n')
             };
+        }
+        function mergeBuild() {
+            return combineGeneratedParts(mergeInsts().map(p => ({
+                ...p,
+                shared: mergeShares(p.id),
+                pins: () => mergePins(p),
+                generate: () => mergeWith(p.id, p.k, () => projectDatabase[p.id].generate())
+            })));
         }
         const MERGE_ICONS = { servo: '⚙️', ldr: '☀️', dht: '🌡️', ultra: '📏', pir: '🚶', buzzer: '🚨', led: '💡', rgb: '🎨', button: '🔘', 'serial-input': '📥', 'pure-random': '🎲', keypad: '🔢' };
         const MERGE_FIELDS = {   // حقول المنافذ لكل قطعة: [اسم الحقل، هل يحتاج PWM؟]
@@ -567,7 +689,12 @@ let currentProject = 'segment';
         function mergeMode(m) { stateMemory['merge'].bmode = m; mergeRefresh(); }
         function mergeShares(id) { return false; }   // لم يعد هناك زمور مشترك: يدخل وضع واحد فقط
         function mergePins(p) { return mergeShares(p.id) ? [] : p.pins(p.st || stateMemory[p.id]); }   // منافذ القطعة (فارغة إذا تشارك زمور غيرها)
-        function mergeWiresOf(id) { return mergeShares(id) ? { w: [], pw: [] } : MERGE_WIRES[id]; }   // أسلاك القطعة (فارغة إذا مشاركة)
+        function mergeWiresOf(id) {
+            if (mergeShares(id)) return { w: [], pw: [] };
+            const wires = MERGE_WIRES[id];
+            if (!wires) throw new Error('Missing merge wiring definition for: ' + id);
+            return wires;
+        }   // أسلاك القطعة (فارغة إذا مشاركة)
         function mergePinMap() {   // خريطة المنافذ المستخدمة: المنفذ -> أسماء القطع
             const map = {};
             mergeInsts().forEach(p => mergePins(p).forEach(([n, v]) => {
@@ -618,26 +745,35 @@ let currentProject = 'segment';
             keypad: { w: [['r1', 'طرف R1', 'd'], ['r2', 'طرف R2', 'd'], ['r3', 'طرف R3', 'd'], ['r4', 'طرف R4', 'd'], ['c1', 'طرف C1', 'd'], ['c2', 'طرف C2', 'd'], ['c3', 'طرف C3', 'd'], ['c4', 'طرف C4', 'd']], pw: [] },
             'pure-random': { w: [], pw: [] }
         };
+        MERGE_PARTS.forEach(part => {
+            if (!MERGE_WIRES[part.id]) throw new Error('Missing merge wiring definition for: ' + part.id);
+        });
         function mergeSetPin(id, f, v) { const [b, k] = id.split('#'); (+k > 1 ? mergeInstState(b, +k) : stateMemory[b])[f] = v; mergeRefresh(); }   // تغيير مكان سلك (النسخة تُعرف بـ id#k)
         function mergeStep(k, v) { (stateMemory['merge'].done = stateMemory['merge'].done || {})[k] = v; }   // تذكّر الخطوات المنجزة
         function mergeDiagram(sel) {   // بطاقات توصيل: صورة القطعة + جمل واضحة «طرف كذا في القطعة ← المنفذ كذا في الأردوينو»
             const colors = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#a3a3a3'];
             const lists = { d: ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', 'A1', 'A2', 'A3', 'A4', 'A5'], p: ['3', '5', '6', '9', '10', '11'], a: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'] };
-            const all = []; sel.forEach(p => mergeWiresOf(p.id).w.forEach(([f, l, t]) => all.push({ p, f, pin: String((p.st || stateMemory[p.id])[f]).trim().toUpperCase() })));
+            const all = []; sel.forEach(p => mergeWiresOf(p.id).w.forEach(([f]) => all.push({ p, f, pin: String((p.st || stateMemory[p.id])[f]).trim().toUpperCase() })));
+            const jsArg = value => escapeHtml(JSON.stringify(String(value)));
             let k = 0;
             const cards = sel.map(p => {
-                const W = mergeWiresOf(p.id), img = IMG[p.id] ? `<img src="${IMG[p.id]}" alt="${p.name}">` : `<span class="mw-em">${MERGE_ICONS[p.id]}</span>`;
+                const W = mergeWiresOf(p.id), img = IMG[p.id] ? `<img src="${escapeHtml(IMG[p.id])}" alt="${escapeHtml(p.name)}">` : `<span class="mw-em">${escapeHtml(MERGE_ICONS[p.id] || '')}</span>`;
                 const rows = W.w.map(([f, l, t]) => {
                     const cur = String((p.st || stateMemory[p.id])[f]).trim().toUpperCase(), col = colors[k++ % colors.length];
-                    const opts = (lists[t].includes(cur) ? lists[t] : lists[t].concat(cur)).map(o => `<option value="${o}" ${o === cur ? 'selected' : ''}>${o}${all.some(x => !(x.p === p && x.f === f) && x.pin === o) ? ' ⚠️ مستخدم' : ''}</option>`).join('');
-                    return `<div class="mw-row"><i style="background:${col}"></i><span>${l}</span><em>←</em><span>منفذ</span><select onchange="mergeSetPin('${p.key || p.id}','${f}',this.value)">${opts}</select><span>في الأردوينو</span></div>`;
+                    const options = lists[t] || [];
+                    const opts = (options.includes(cur) ? options : options.concat(cur)).map(o => `<option value="${escapeHtml(o)}" ${o === cur ? 'selected' : ''}>${escapeHtml(o)}${all.some(x => !(x.p === p && x.f === f) && x.pin === o) ? ' ⚠️ مستخدم' : ''}</option>`).join('');
+                    return `<div class="mw-row"><i style="background:${col}"></i><span>${escapeHtml(l)}</span><em>←</em><span>منفذ</span><select onchange="mergeSetPin(${jsArg(p.key || p.id)},${jsArg(f)},this.value)">${opts}</select><span>في الأردوينو</span></div>`;
                 }).join('');
-                const pw = W.pw.map(([a, b]) => `<div class="mw-row mw-pw"><i style="background:#64748b"></i><span>${a}</span><em>←</em><span>${b} في الأردوينو</span></div>`).join('') || '';
-                return `<div class="mw-card">${img}<div class="mw-body"><b>${p.name}</b>${rows}${pw}${W.w.length || W.pw.length ? '' : `<div class="mw-row">${mergeShares(p.id) ? 'يستخدم نفس الزمور المتوصّل بالأعلى — لا يحتاج أي سلك إضافي.' : 'لا يحتاج أي سلك — برمجي فقط.'}</div>`}</div></div>`;
+                const pw = W.pw.map(([a, b]) => `<div class="mw-row mw-pw"><i style="background:#64748b"></i><span>${escapeHtml(a)}</span><em>←</em><span>${escapeHtml(b)} في الأردوينو</span></div>`).join('') || '';
+                return `<div class="mw-card">${img}<div class="mw-body"><b>${escapeHtml(p.name)}</b>${rows}${pw}${W.w.length || W.pw.length ? '' : `<div class="mw-row">${mergeShares(p.id) ? 'يستخدم نفس الزمور المتوصّل بالأعلى — لا يحتاج أي سلك إضافي.' : 'لا يحتاج أي سلك — برمجي فقط.'}</div>`}</div></div>`;
             }).join('');
             const done = stateMemory['merge'].done || {};
-            const steps = [['gnd', 'وصّل كل أسلاك GND بخط GND واحد مشترك، وكل أسلاك 5V بخط 5V واحد.']].concat(all.map(w => [(w.p.key || w.p.id) + '.' + w.f, `${w.p.name}: وصّل «${MERGE_WIRES[w.p.id].w.find(x => x[0] === w.f)[1]}» بالمنفذ ${w.pin}.`]));
-            const ol = steps.map(([k2, t]) => `<li style="margin:4px 0"><label style="cursor:pointer;${done[k2] ? 'text-decoration:line-through;opacity:.6' : ''}"><input type="checkbox" ${done[k2] ? 'checked' : ''} onchange="mergeStep('${k2}',this.checked);this.parentNode.style.textDecoration=this.checked?'line-through':'none'"> ${t}</label></li>`).join('');
+            const steps = [['gnd', 'وصّل كل أسلاك GND بخط GND واحد مشترك، وكل أسلاك 5V بخط 5V واحد.']].concat(all.map(w => {
+                const wire = mergeWiresOf(w.p.id).w.find(x => x[0] === w.f);
+                if (!wire) throw new Error('Missing wire field "' + w.f + '" for merge component: ' + w.p.id);
+                return [(w.p.key || w.p.id) + '.' + w.f, `${w.p.name}: وصّل «${wire[1]}» بالمنفذ ${w.pin}.`];
+            }));
+            const ol = steps.map(([k2, t]) => `<li style="margin:4px 0"><label style="cursor:pointer;${done[k2] ? 'text-decoration:line-through;opacity:.6' : ''}"><input type="checkbox" ${done[k2] ? 'checked' : ''} onchange="mergeStep(${jsArg(k2)},this.checked);this.parentNode.style.textDecoration=this.checked?'line-through':'none'"> ${escapeHtml(t)}</label></li>`).join('');
             return `<style>#wiring-list li:has(.mw-wrap){list-style:none;padding:0;margin:0}
                 .mw-card{display:flex;gap:12px;align-items:flex-start;padding:10px;margin:8px 0;border:1px solid var(--border);border-radius:12px;background:var(--bg-card)}
                 .mw-card img{width:84px;height:84px;object-fit:contain;border-radius:8px;background:#fff;flex:none}
@@ -649,10 +785,9 @@ let currentProject = 'segment';
                 <div class="mw-wrap"><div style="font-weight:800;margin-bottom:4px">🔌 شو بيتوصّل بشو (غيّر المنفذ من القائمة وبيتحدث الكود فوراً)</div>${cards}
                 <div style="font-weight:800;margin-top:10px">📋 خطوات التوصيل بالترتيب</div><ol style="padding-right:20px;margin-top:6px">${ol}</ol></div>`;
         }
-        function mergeFullCode() {   // الكود الكامل مع تعليق عربي بجانب كل سطر، يُستخدم عند النسخ والمشاركة
+        function mergeFullCode() {
             const c = mergeBuild();
-            const wrap = (t) => t.split('\n').map(l => l && !l.includes('//') ? l : l).join('\n');
-            return '/* كود مدمج من القطع المختارة */\n\n' + c.global + '\n\nvoid setup() {   // تعمل مرة واحدة عند التشغيل\n' + wrap(c.setup) + '\n}\n\nvoid loop() {   // تتكرر باستمرار\n' + wrap(c.loop) + '\n}';
+            return c.global + '\n\nvoid setup() {\n' + c.setup + '\n}\n\nvoid loop() {\n' + c.loop + '\n}';
         }
         projectDatabase['merge'] = {
             title: 'دمج القطع المختارة في كود أردوينو واحد',
@@ -823,8 +958,8 @@ void pwdUpdate(char k) {   // تُستدعى كل دورة مع الزر الم�
             const p = lkS().pwd, c = lkPwdCfg(), st = 'padding:3px;border-radius:6px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main);width:52px';
             const used = lkS().links.some(l => LK_BEH[lkType(l) + '>' + l.out][l.beh] && lkBeh(l)[2] === 'PWD');
             return `<div style="margin-top:8px;border:1px dashed var(--border);border-radius:10px;padding:8px;font-size:.78rem;${used ? '' : 'opacity:.7'}"><b>🔐 كلمة السر</b> ${used ? '' : '(تُستعمل عند اختيار «🔐 قفل بكلمة سر»)'}
-                <div style="margin-top:4px">الخانات (0–9 أو A–D): <input value="${p.code}" maxlength="9" onchange="lkPwd('code',this.value)" style="${st};width:110px;letter-spacing:2px;text-align:center"> عدد الخانات: <select onchange="lkPwd('len',this.value)" style="${st}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option ${n === p.code.length ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-                <div style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap"><label>المحاولات <input type="number" value="${c.tries}" onchange="lkPwd('tries',this.value)" style="${st}"></label><label>قفل مؤقت (ث) <input type="number" value="${c.lock}" onchange="lkPwd('lock',this.value)" style="${st}"></label><label>إغلاق تلقائي (ث) <input type="number" value="${c.relock}" onchange="lkPwd('relock',this.value)" style="${st}"></label></div>
+                <div style="margin-top:4px">الخانات (0–9 أو A–D): <input value="${escapeHtml(p.code)}" maxlength="9" onchange="lkPwd('code',this.value)" style="${st};width:110px;letter-spacing:2px;text-align:center"> عدد الخانات: <select onchange="lkPwd('len',this.value)" style="${st}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option ${n === p.code.length ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+                <div style="margin-top:4px;display:flex;gap:8px;flex-wrap:wrap"><label>المحاولات <input type="number" value="${escapeHtml(c.tries)}" onchange="lkPwd('tries',this.value)" style="${st}"></label><label>قفل مؤقت (ث) <input type="number" value="${escapeHtml(c.lock)}" onchange="lkPwd('lock',this.value)" style="${st}"></label><label>إغلاق تلقائي (ث) <input type="number" value="${escapeHtml(c.relock)}" onchange="lkPwd('relock',this.value)" style="${st}"></label></div>
                 <div style="margin-top:4px;color:var(--text-muted)">يفحص تلقائياً عند اكتمال الخانات ، * تمسح وتغلق.</div></div>`;
         }
         const lkType = l => LK_SRC[l.src].t;
@@ -893,21 +1028,21 @@ void pwdUpdate(char k) {   // تُستدعى كل دورة مع الزر الم�
                 return w.length ? w : ['أضف ربطاً لتظهر التوصيلات.'];
             },
             buildControls: () => {
-                const d = lkS().draft, sel = (v, opts, key) => `<select onchange="lkDraft('${key}',this.value)" style="width:100%;padding:6px;margin:2px 0;border-radius:8px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main);font-family:inherit">${opts.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+                const d = lkS().draft, sel = (v, opts, key) => `<select onchange="lkDraft('${key}',this.value)" style="width:100%;padding:6px;margin:2px 0;border-radius:8px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main);font-family:inherit">${opts.map(([k, t]) => `<option value="${escapeHtml(k)}" ${k === v ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>`;
                 const srcOpts = Object.entries(LK_SRC).map(([k, s]) => [k, LK_PARTS[s.part].i + ' ' + (s.part === 'dht' ? s.n + ' (DHT)' : LK_PARTS[s.part].n)]);
                 const outOpts = LK_OUTS.map(k => [k, LK_PARTS[k].i + ' ' + LK_PARTS[k].n]);
                 const behs = LK_BEH[LK_SRC[d.src].t + '>' + d.out].map((b, i) => [i, b[0]]);
                 const cards = lkS().links.map((l, i) => {
-                    const s = LK_SRC[l.src], b = lkBeh(l), num = s.t === 'num', inp = (k, v, lab) => `<label style="font-size:.72rem">${lab} <input type="number" value="${v}" onchange="lkSet(${i},'${k}',this.value)" style="width:56px;padding:3px;border-radius:6px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main)"></label>`;
-                    return `<div style="border:1px solid var(--border);border-radius:10px;padding:8px;margin-top:6px;font-size:.78rem"><b>${LK_PARTS[s.part].i} ${s.n} ← ${LK_PARTS[l.out].i} ${LK_PARTS[l.out].n}</b><br>${b[0]}
+                    const s = LK_SRC[l.src], b = lkBeh(l), num = s.t === 'num', inp = (k, v, lab) => `<label style="font-size:.72rem">${escapeHtml(lab)} <input type="number" value="${escapeHtml(v)}" onchange="lkSet(${i},'${k}',this.value)" style="width:56px;padding:3px;border-radius:6px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main)"></label>`;
+                    return `<div style="border:1px solid var(--border);border-radius:10px;padding:8px;margin-top:6px;font-size:.78rem"><b>${escapeHtml(LK_PARTS[s.part].i)} ${escapeHtml(s.n)} ← ${escapeHtml(LK_PARTS[l.out].i)} ${escapeHtml(LK_PARTS[l.out].n)}</b><br>${escapeHtml(b[0])}
                         ${num ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${inp('lo', l.lo ?? s.lo, 'من')}${inp('hi', l.hi ?? s.hi, 'إلى')}${inp('th', l.th ?? Math.round(((l.lo ?? s.lo) + (l.hi ?? s.hi)) / 2), 'الحد')}</div>` : ''}
                         <button class="panel-btn" style="margin-top:4px" onclick="lkDel(${i})">🗑 حذف</button></div>`;
                 }).join('');
-                const pinRows = lkParts().filter(p => Object.keys(LK_PARTS[p].pins).length).map(p => `<div style="font-size:.74rem;margin-top:4px"><b>${LK_PARTS[p].i}</b> ${Object.keys(LK_PARTS[p].pins).map(f => `${f.toUpperCase()} <input value="${lkS().pins[p][f]}" onchange="lkPin('${p}','${f}',this.value)" style="width:38px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main)">`).join(' ')}</div>`).join('');
+                const pinRows = lkParts().filter(p => Object.keys(LK_PARTS[p].pins).length).map(p => `<div style="font-size:.74rem;margin-top:4px"><b>${escapeHtml(LK_PARTS[p].i)}</b> ${Object.keys(LK_PARTS[p].pins).map(f => `${escapeHtml(f.toUpperCase())} <input value="${escapeHtml(lkS().pins[p][f])}" onchange="lkPin('${p}','${f}',this.value)" style="width:38px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main)">`).join(' ')}</div>`).join('');
                 return `<div style="font-size:.8rem"><b>1) المصدر (الإدخال)</b>${sel(d.src, srcOpts, 'src')}<b>2) المخرج (الإخراج)</b>${sel(d.out, outOpts, 'out')}<b>3) ماذا يحدث بينهما؟ (${behs.length} خيار)</b>${sel(d.beh, behs, 'beh')}</div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="panel-btn" onclick="lkAdd()">➕ أضف هذا الربط</button><button class="panel-btn" onclick="lkAddAll()">➕ أضف كل خيارات هذا الزوج</button></div>
                     ${cards}${lkPwdBox()}${pinRows ? '<div style="margin-top:8px;border-top:1px dashed var(--border);padding-top:6px"><b style="font-size:.78rem">📌 المنافذ</b>' + pinRows + '</div>' : ''}
-                    <div style="margin-top:8px;font-size:.78rem">⏱️ راحة بين الدورات (ms): <input type="number" value="${lkS().delay}" onchange="lkDelay(this.value)" style="width:60px;padding:3px;border-radius:6px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main)"></div>
+                    <div style="margin-top:8px;font-size:.78rem">⏱️ راحة بين الدورات (ms): <input type="number" value="${escapeHtml(lkS().delay)}" onchange="lkDelay(this.value)" style="width:60px;padding:3px;border-radius:6px;border:1px solid var(--border);background:var(--bg-main);color:var(--text-main)"></div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="panel-btn" onclick="lkAuto();lkRefresh()">🛠️ توزيع المنافذ تلقائياً</button><button class="panel-btn" onclick="lkS().links=[];lkRefresh()">إلغاء الكل</button><button class="panel-btn" onclick="downloadIno()">⬇️ تنزيل .ino</button></div>`;
             },
             generate: () => lkBuild()
@@ -1254,6 +1389,7 @@ ${arr}
 ${blankLine}
 
 int cur = 0;                      // الرقم الظاهر حالياً
+int currentDigit = 0;
 int mode = 0;                     // 0=يدوي  1=تصاعدي  2=تنازلي
 const int LIMIT = 16;             // حد العد التلقائي (16 = من 0 الى F ، 10 = من 0 الى 9)
 const unsigned long stepDelay = ${delayMs};   // زمن العد التلقائي (ms)
@@ -1281,7 +1417,10 @@ void report(long v) {
 void show(int k) {
   if (k < 0 || k > 15) return;
   cur = k;
+  currentDigit = k;
   printOut(arrSSD[k]);${hx ? '\n  report(k);' : ''}
+  // === FINAL PRINTED OUTPUT (ADDITIVE) ===
+  Serial.print("Final currentDigit: "); Serial.println(currentDigit, ${hx ? 'HEX' : 'DEC'});
 }
 
 // ---------- اختبار: كل سيجمنت على حدة ثم الكل ثم يطفئ ----------
@@ -1333,6 +1472,8 @@ void showDigits() {
   }
   printOut(seg);
   Serial.println(digits);
+  // === FINAL PRINTED OUTPUT (ADDITIVE) ===
+  Serial.print("Final displayed digits: "); Serial.println(digits);
 }
 
 // ---------- تقرأ رقماً نصّياً وتحاذيه على اليمين ----------
@@ -1364,6 +1505,10 @@ void fill(byte x) {
   byte seg[N];
   for (int i = 0; i < N; i++) seg[i] = x;
   printOut(seg);
+  if (x == BLANK) {
+    // === FINAL PRINTED OUTPUT (ADDITIVE) ===
+    Serial.println("Final displayed symbol: blank");
+  }
 }
 
 // ---------- اختبار: كل سيجمنت على حدة ثم الكل ثم يطفئ ----------
@@ -1405,6 +1550,8 @@ void showNumber(long k) {
     p *= ${hx ? 16 : 10};
   }
   printOut(seg);${hx ? '\n  report(k);' : ''}
+  // === FINAL PRINTED OUTPUT (ADDITIVE) ===
+  Serial.print("Final displayed value: "); Serial.println(value, ${hx ? 'HEX' : 'DEC'});
 }
 
 // ---------- نفس النمط لكل الخانات ----------
@@ -1412,6 +1559,10 @@ void fill(byte x) {
   byte seg[N];
   for (int i = 0; i < N; i++) seg[i] = x;
   printOut(seg);
+  if (x == BLANK) {
+    // === FINAL PRINTED OUTPUT (ADDITIVE) ===
+    Serial.println("Final displayed symbol: blank");
+  }
 }
 
 // ---------- اختبار: كل سيجمنت على حدة ثم الكل ثم يطفئ ----------
@@ -1440,7 +1591,10 @@ void selfTest() {
     else if (c == '+') mode = 1;                                      // عد تصاعدي
     else if (c == '-') mode = 2;                                      // عد تنازلي
     else if (c == 's') mode = 0;                                      // ايقاف
-    else if (c == 'c') { mode = 0; printOut(BLANK); }                     // مسح
+    else if (c == 'c') { mode = 0; currentDigit = -1; printOut(BLANK); // مسح
+      // === FINAL PRINTED OUTPUT (ADDITIVE) ===
+      Serial.println("Final currentDigit: blank");
+    }
     else if (c == 't') { mode = 0; selfTest(); show(cur); }           // اختبار
   }
 
@@ -1495,7 +1649,7 @@ void selfTest() {
         // ============================================================
         //  جدول الأنماط التفاعلي (اضغط على أي قيمة لنسخها)
         // ============================================================
-        let patOrder = 'msb', patAnode = false, patCustom = '';
+        let patOrder = 'msb', patCustom = '';
         const patMask = () => currentProject === 'segment' ? 0x7F : 0xFF;
         const patPre = () => currentProject === 'shift-reg' ? 'B' : '0b';
         function patVal(segs) {
@@ -1528,9 +1682,173 @@ void selfTest() {
             const rows = SEG_TABLE.map(([s, g], i) => '  ' + patFmt(patVal(g))[numFmt] + (i < 15 ? ',' : ' ') + ' // ' + s).join('\n');
             copyVal('byte arrSSD[16] = {\n' + rows + '\n};');
         }
+        function patternCopyCell(value, label = value) {
+            const text = String(value);
+            const encoded = encodeURIComponent(text).replace(/'/g, '%27');
+            return `<td class="pat-copy" onclick="copyVal(decodeURIComponent('${encoded}'))" title="اضغط للنسخ">${escapeHtml(String(label))}</td>`;
+        }
+        function setPatternHeading(text) {
+            const title = document.querySelector('#pattern-block > div:first-child');
+            if (title) title.textContent = text;
+        }
+        function lcdSlotPreview(entry) {
+            let svg = '<svg viewBox="0 0 5 8" width="30" height="48" role="img" aria-label="معاينة بكسل">';
+            svg += '<rect x="0" y="0" width="5" height="8" fill="var(--code-bg)" stroke="var(--border)"/>';
+            if (entry) {
+                const rows = lcdSlotBytes(entry.symbol, entry.cx, entry.cy);
+                rows.forEach((row, y) => row.slice(2).split('').forEach((pixel, x) => {
+                    if (pixel === '1') svg += `<rect x="${x}" y="${y}" width="1" height="1" fill="var(--accent)"/>`;
+                }));
+            }
+            return svg + '</svg>';
+        }
+        function renderLcdPatterns(box) {
+            const state = lcd(), slots = Array(LCD_SLOTS).fill(null);
+            state.symbols.forEach((symbol, symbolIndex) => {
+                for (let cy = 0; cy < symbol.h; cy++) for (let cx = 0; cx < symbol.w; cx++) {
+                    const slot = lcdBase(symbolIndex) + cy * symbol.w + cx;
+                    if (slot < LCD_SLOTS) slots[slot] = { symbol, symbolIndex, cx, cy };
+                }
+            });
+            const slotRows = slots.map((entry, slot) => {
+                const binary = '0b' + slot.toString(2).padStart(8, '0');
+                const hex = '0x' + slot.toString(16).toUpperCase().padStart(2, '0');
+                const symbolName = entry
+                    ? (entry.symbol.w * entry.symbol.h === 1 ? `sym${entry.symbolIndex + 1}` : `sym${entry.symbolIndex + 1}_${entry.cy * entry.symbol.w + entry.cx}`)
+                    : '';
+                const createCall = entry ? `lcd.createChar(${slot}, ${symbolName});` : '';
+                return `<tr>${patternCopyCell(slot)}${patternCopyCell(binary)}${patternCopyCell(hex)}${patternCopyCell(entry ? entry.symbol.name || `رمز ${entry.symbolIndex + 1}` : 'فارغة')}` +
+                    `<td>${lcdSlotPreview(entry)}</td>${patternCopyCell(createCall || '—')}</tr>`;
+            }).join('');
+            const wires = lcdWireRows();
+            const wireRows = wires.map(row => {
+                const pin = row.n ? `رجل ${row.n} · ${row.pin}` : row.pin;
+                return `<tr>${patternCopyCell(pin)}${patternCopyCell(row.nc ? 'غير موصول' : row.t || '—')}${patternCopyCell(row.d)}</tr>`;
+            }).join('');
+            const mode = state.method === 'i2c'
+                ? `I2C · ${lcdUnits()} شاشة · العنوان ${lcdAddrOf(1)} · SDA=A4 · SCL=A5`
+                : `4-bit · RS=D${state.rs} · E=D${state.en} · D4–D7=${[state.d4, state.d5, state.d6, state.d7].map(pin => 'D' + pin).join('/')}`;
+            document.getElementById('pat-note').textContent = `وضع التوصيل الحالي: ${mode} · الخانات المستخدمة ${lcdUsed()}/${LCD_SLOTS}.`;
+            setPatternHeading('📟 جدول الرموز المخصصة createChar والتوصيلات — اضغط على قيمة لنسخها');
+            box.innerHTML = `<h4>خانات createChar (0–7)</h4><div style="overflow-x:auto"><table class="pat-table"><thead><tr><th>Dec</th><th>BIN</th><th>HEX</th><th>الرمز</th><th>معاينة البكسل</th><th>الأمر</th></tr></thead><tbody>${slotRows}</tbody></table></div>` +
+                `<h4 style="margin-top:14px">التوصيلات الحالية (${state.method === 'i2c' ? 'I2C' : '4-bit'})</h4><div style="overflow-x:auto"><table class="pat-table"><thead><tr><th>طرف الشاشة</th><th>التوصيل الحالي</th><th>ملاحظة</th></tr></thead><tbody>${wireRows}</tbody></table></div>`;
+        }
+        function patternCodeText() {
+            return ['code-global', 'code-setup', 'code-loop'].map(getRawSectionText).join('\n');
+        }
+        function patternLibraries(code) {
+            return [...code.matchAll(/^\s*#include\s*[<"]([^>"]+)[>"]/gm)].map(match => match[1]).filter((value, index, all) => all.indexOf(value) === index);
+        }
+        function patternVariables(code) {
+            const names = new Set();
+            const declarations = /(?:^|[;\n]\s*)(?:(?:const|static|unsigned|signed|volatile)\s+)*(?:byte|bool|char|int|long|float|double|word|String|(?:u?int(?:8|16|32|64)_t)|size_t|Servo|DHT|Keypad|LiquidCrystal(?:_I2C)?)(?:\s*\*+\s*|\s+)([^;\n]+);/gm;
+            let match;
+            while ((match = declarations.exec(code)) !== null) {
+                const source = match[1];
+                const declarators = /[({]/.test(source) ? [source] : source.split(',');
+                declarators.forEach(declarator => {
+                    const name = declarator.trim().match(/^([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?/);
+                    if (name) names.add(name[1]);
+                });
+            }
+            return [...names];
+        }
+        function patternStateSettings(state) {
+            if (!state || typeof state !== 'object') return [];
+            return Object.entries(state).filter(([key, value]) =>
+                typeof value !== 'object' && value !== '' &&
+                /(pin|trig|echo|rs|en|d[4-7]|r[1-4]|c[1-4]|min|max|threshold|delay|duration|count|addr)/i.test(key) &&
+                !(key === 'doPin' && !(state.variant === 'module' && state.useDO)) &&
+                !(key === 'alarmPin' && state.alarmMode === 'off')
+            ).map(([key, value]) => `${key}=${value}`);
+        }
+        function patternOperatingSettings(state) {
+            const settingPattern = /(min|max|threshold|delay|duration|count|addr)/i;
+            if (currentProject === 'merge') {
+                return mergeInsts().map(part => {
+                    const values = Object.entries(part.st).filter(([key, value]) => settingPattern.test(key) && typeof value !== 'object' && value !== '');
+                    return `${part.name}: ${values.map(([key, value]) => `${key}=${value}`).join('، ') || 'الإعدادات الافتراضية'}`;
+                });
+            }
+            if (currentProject === 'link') {
+                const bounds = lkS().links.map(link => {
+                    const values = ['lo', 'hi', 'th'].filter(key => link[key] !== undefined).map(key => `${key}=${link[key]}`);
+                    return values.length ? `${LK_SRC[link.src].n}: ${values.join('، ')}` : '';
+                }).filter(Boolean);
+                bounds.push(`delay=${lkS().delay} ms`);
+                return bounds;
+            }
+            return patternStateSettings(state).filter(value => settingPattern.test(value.split('=')[0]));
+        }
+        function patternCurrentPorts() {
+            if (currentProject === 'merge') {
+                return mergeInsts().map(part => {
+                    const pins = mergePins(part).map(([name, pin]) => `${name}=${pin}`).join('، ');
+                    return `${part.name}: ${pins || 'بدون منافذ'}`;
+                });
+            }
+            if (currentProject === 'link') {
+                const parts = lkParts().map(id => {
+                    const part = LK_PARTS[id];
+                    const pins = Object.keys(part.pins).map(name => `${name.toUpperCase()}=${lkS().pins[id][name]}`).join('، ');
+                    return `${part.n}: ${pins || part.fixed || 'بدون منافذ'}`;
+                });
+                const links = lkS().links.map(link => `${LK_PARTS[LK_SRC[link.src].part].n} → ${LK_PARTS[link.out].n}: ${lkBeh(link)[0]}`);
+                return parts.concat(links);
+            }
+            const wiring = projectDatabase[currentProject].wiring();
+            return Array.isArray(wiring) ? wiring.filter(item => typeof item === 'string') : [];
+        }
+        function patternConflictStatus(wiring) {
+            let warnings = wiring.filter(item => /⚠️|تعارض|conflict/i.test(item));
+            if (currentProject === 'merge') {
+                const duplicates = Object.entries(mergePinMap()).filter(([, parts]) => parts.length > 1);
+                warnings = warnings.concat(duplicates.map(([pin, parts]) => `المنفذ ${pin}: ${parts.join('، ')}`));
+            } else if (currentProject === 'link') {
+                const duplicates = Object.entries(lkUsedPins()).filter(([, parts]) => parts.length > 1);
+                warnings = warnings.concat(duplicates.map(([pin, parts]) => `المنفذ ${pin}: ${parts.join('، ')}`));
+            } else {
+                const state = stateMemory[currentProject] || {};
+                const pinFields = Object.entries(state).filter(([key, value]) =>
+                    typeof value !== 'object' && /^(pin|trig|echo|alarmPin|doPin|analogPin|rs|en|d[4-7]|redPin|greenPin|bluePin|btnPin|ledPin|r[1-4]|c[1-4])$/i.test(key) &&
+                    !(key === 'doPin' && !(state.variant === 'module' && state.useDO)) &&
+                    !(key === 'alarmPin' && state.alarmMode === 'off')
+                );
+                const used = {};
+                pinFields.forEach(([key, value]) => {
+                    const pin = String(value).trim().toUpperCase();
+                    (used[pin] = used[pin] || []).push(key);
+                });
+                warnings = warnings.concat(Object.entries(used).filter(([, fields]) => fields.length > 1).map(([pin, fields]) => `المنفذ ${pin}: ${fields.join('، ')}`));
+            }
+            return warnings.length ? `⚠️ يوجد تعارض: ${[...new Set(warnings)].join(' · ')}` : '✅ لا يوجد تعارض ظاهر';
+        }
+        function renderProjectSpecifications(box) {
+            const project = projectDatabase[currentProject], state = stateMemory[currentProject];
+            const code = patternCodeText(), wires = patternCurrentPorts();
+            const libraries = patternLibraries(code), variables = patternVariables(code);
+            const pinSettings = currentProject === 'merge' || currentProject === 'link'
+                ? []
+                : patternStateSettings(state).filter(value => /(pin|trig|echo|rs|en|d[4-7]|r[1-4]|c[1-4])/i.test(value.split('=')[0]));
+            const settings = patternOperatingSettings(state);
+            const notes = [project.note, ...settings].filter(Boolean).join(' · ');
+            const rows = [
+                ['المنافذ والتوصيلات الحالية', wires.concat(pinSettings).join(' · ') || 'لا توجد منافذ مفعّلة حالياً'],
+                ['المتغيرات النشطة في الكود', variables.join('، ') || 'لا توجد متغيرات مفعّلة حالياً'],
+                ['المكتبات المطلوبة', libraries.length ? libraries.join('، ') : 'لا تحتاج مكتبات إضافية'],
+                ['حدود التشغيل والإعدادات', notes || 'لا توجد حدود أو إعدادات إضافية'],
+                ['حالة التعارض', patternConflictStatus(wires)]
+            ];
+            setPatternHeading('🧩 المنافذ والمتغيرات والمواصفات الحالية — اضغط على قيمة لنسخها');
+            document.getElementById('pat-note').textContent = 'المعلومات مستخرجة من الكود والإعدادات الحالية للمشروع.';
+            box.innerHTML = `<div style="overflow-x:auto"><table class="pat-table"><thead><tr><th>المواصفة</th><th>القيمة الحالية</th></tr></thead><tbody>${rows.map(([label, value]) => `<tr>${patternCopyCell(label)}${patternCopyCell(value)}</tr>`).join('')}</tbody></table></div>`;
+        }
         function renderPatterns() {
             const box = document.getElementById('pat-view');
             if (!box) return;
+            if (currentProject === 'lcd') { renderLcdPatterns(box); return; }
+            if (!diagramProjects.includes(currentProject)) { renderProjectSpecifications(box); return; }
+            setPatternHeading('🧮 جدول الأنماط الجاهزة — اضغط على أي قيمة لنسخها');
             const lsb = patOrder === 'lsb';
             let h = '<div class="diagram-btns">' +
                 `<button class="diagram-btn ${lsb ? 'active' : ''}" onclick="setPatOrder('lsb')">LSBFIRST (a = bit7)</button>` +
@@ -1709,8 +2027,10 @@ void selfTest() {
                 renderMq2Diagram();
                 renderMq2Simulation();
             }
-            if (diagramProjects.includes(currentProject)) { blk.style.display = 'block'; sb.style.display = 'block'; pb.style.display = 'block'; renderDiagram(); renderSteps(); renderPatterns(); }
-            else { blk.style.display = 'none'; sb.style.display = 'none'; pb.style.display = 'none'; }
+            pb.style.display = 'block';
+            renderPatterns();
+            if (diagramProjects.includes(currentProject)) { blk.style.display = 'block'; sb.style.display = 'block'; renderDiagram(); renderSteps(); }
+            else { blk.style.display = 'none'; sb.style.display = 'none'; }
         }
 
         (function () {
@@ -1737,7 +2057,7 @@ void selfTest() {
            ===================================================================== */
         const LCD_COLS = 16, LCD_SLOTS = 8, LCD_MAX_SCREENS = 10;
         const lcd = () => stateMemory['lcd'];
-        const lcdEsc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const lcdEsc = t => escapeHtml(t);
         let lcdPaint = null, lcdPlayTimer = null, lcdPlayIdx = null;
 
         /* ---------- الرموز (بكسلات) ---------- */
@@ -2037,12 +2357,20 @@ void selfTest() {
         }
 
         function lcdDelSym() {
-            const m = lcd(), k = m.curSym; if (!m.symbols[k]) return;
+            const m = lcd(), k = Number(m.curSym);
+            if (!Number.isInteger(k) || k < 0 || !m.symbols[k]) return;
             m.symbols.splice(k, 1);
             m.screens.forEach(sc => {
-                sc.syms = sc.syms.filter(p => p.id !== k).map(p => ({ ...p, id: p.id > k ? p.id - 1 : p.id }));
-                const fix = t => String(t).replace(/\{(\d+)\}/g, (all, n) => (+n === k + 1 ? '' : (+n > k + 1 ? '{' + (+n - 1) + '}' : all)));
-                sc.l1 = fix(sc.l1); sc.l2 = fix(sc.l2);
+                sc.syms = (sc.syms || [])
+                    .filter(p => Number(p.id) !== k)
+                    .map(p => Number(p.id) > k ? { ...p, id: Number(p.id) - 1 } : p);
+                const remapText = text => String(text == null ? '' : text).replace(/\{(\d+)\}/g, (token, n) => {
+                    const symbolIndex = Number(n) - 1;
+                    if (symbolIndex === k) return '';
+                    return symbolIndex > k ? `{${symbolIndex}}` : token;
+                });
+                if (typeof sc.l1 === 'string') sc.l1 = remapText(sc.l1);
+                if (typeof sc.l2 === 'string') sc.l2 = remapText(sc.l2);
             });
             m.curSym = Math.max(0, Math.min(m.curSym, m.symbols.length - 1));
             lcdFull();
@@ -2085,7 +2413,7 @@ void selfTest() {
                 const ps = m.symbols[p.id];
                 return `<div class="lcd-placed">
                     <select onchange="lcdPlacedSet(${pi}, 'id', this.value)">${m.symbols.map((t, i) => `<option value="${i}" ${i === p.id ? 'selected' : ''}>${i + 1}: ${lcdEsc(t.name || 'رمز')} (${t.w}×${t.h})</option>`).join('')}</select>
-                    <label>عمود <input type="number" min="0" max="15" value="${p.col}" oninput="lcdPlacedSet(${pi}, 'col', this.value)"></label>
+                    <label>عمود <input type="number" min="0" max="15" value="${lcdEsc(p.col)}" oninput="lcdPlacedSet(${pi}, 'col', this.value)"></label>
                     <label>سطر <select onchange="lcdPlacedSet(${pi}, 'row', this.value)" ${ps && ps.h === 2 ? 'disabled' : ''}><option value="0" ${p.row === 0 ? 'selected' : ''}>1</option><option value="1" ${p.row === 1 ? 'selected' : ''}>2</option></select></label>
                     <button class="lcd-mini danger" onclick="lcdPlacedDel(${pi})">✕</button></div>`;
             }).join('');
@@ -2304,12 +2632,19 @@ void selfTest() {
             renderProjectCode();
         }
 
-        function formatCodeSection(codeText) {
+        function formatCodeSection(codeText, statusContext) {
             if (!codeText) return '';
             return codeText.split('\n').map((line) => {
+                const source = line.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
+                const isCondition = /\b(?:if|else\s+if|switch|while|for)\s*\(|^\s*case\b|\?[^;]*:/.test(source) ||
+                    /\b(?:bool|boolean)\s+\w+\s*=.*(?:==|!=|<=|>=|\s[<>]\s)/.test(source);
+                const isReading = /\b(?:analogRead|digitalRead|pulseIn|readTemperature|readHumidity|readAcceleration|readGyro|getEvent|millis|micros)\s*\(|keypad\.getKey\s*\(|IrReceiver\.decode\s*\(|decodedIRData|Serial\.(?:available|read|readStringUntil)\s*\(/.test(source);
+                const status = isCondition || isReading
+                    ? statusContext.warning ? 'WARN' : statusContext.simulationStatus || (isCondition ? 'ACTIVE' : 'READY')
+                    : '';
                 return `<div class="code-line">
                     <span class="line-number" data-notr>#</span>
-                    <span class="code-content">${escapeHtml(line)}</span>
+                    <span class="code-content">${escapeHtml(line)}</span>${status ? `<span class="naming-status code-status naming-status-${status.toLowerCase()}" data-notr aria-label="${status}">${status}</span>` : ''}
                 </div>`;
             }).join('');
         }
@@ -2323,7 +2658,12 @@ void selfTest() {
         }
 
         function escapeHtml(text) {
-            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            return String(text == null ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function copySingleLine(element) {
@@ -2392,7 +2732,19 @@ void selfTest() {
         function switchProject(projectId) {
             currentProject = projectId;
             document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
-            document.getElementById(isDisplayProject(projectId) ? 'btn-display' : projectId === 'serial-input' ? 'btn-buzzer' : `btn-${projectId}`).classList.add('active');
+            const isWorkbenchProject = ['circuit', 'merge', 'link'].includes(projectId);
+            const navId = isWorkbenchProject ? 'btn-workbench' : isDisplayProject(projectId) ? 'btn-display' : projectId === 'serial-input' ? 'btn-buzzer' : `btn-${projectId}`;
+            const navButton = document.getElementById(navId);
+            if (navButton) navButton.classList.add('active');
+            const workbenchTabs = document.getElementById('workbench-tabs');
+            workbenchTabs.style.display = isWorkbenchProject ? 'flex' : 'none';
+            ['circuit', 'merge', 'link'].forEach(id => {
+                const tab = document.getElementById('workbench-tab-' + id);
+                const selected = projectId === id;
+                tab.classList.toggle('active', selected);
+                tab.setAttribute('aria-selected', String(selected));
+                tab.tabIndex = selected ? 0 : -1;
+            });
 
             const proj = projectDatabase[projectId];
 
@@ -2435,18 +2787,189 @@ void selfTest() {
             renderProjectCode();
         }
 
+        function jumpToExamTable() {
+            document.getElementById('naming-reference').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function sensorAlarmHasPinConflict(id) {
+            const state = stateMemory[id];
+            if (!state || state.alarmMode === 'off') return false;
+            const usedPins = id === 'ultra' ? [state.trig, state.echo] :
+                id === 'mq2' ? [state.analogPin, state.variant === 'module' && state.useDO ? state.doPin : null] :
+                    [state.pin];
+            return usedPins.some(pin => pin != null && String(pin).trim().toUpperCase() === String(state.alarmPin).trim().toUpperCase());
+        }
+
+        function generatedStatusContext() {
+            const sensorProject = ['ldr', 'dht', 'ultra', 'pir', 'mq2'].includes(currentProject);
+            let warning = sensorProject && sensorAlarmHasPinConflict(currentProject);
+            if (currentProject === 'merge') {
+                const pins = mergeInsts().flatMap(part => mergePins(part).map(([name, pin]) => ({ part, name, pin })));
+                warning = pins.some(item => item.pin == null || ['undefined', 'null', '?', ''].includes(String(item.pin).trim().toLowerCase())) ||
+                    Object.entries(mergePinMap()).some(([pin, parts]) => pin !== 'UNDEFINED' && parts.length > 1);
+            } else if (currentProject === 'link') {
+                warning = Object.values(lkUsedPins()).some(parts => parts.length > 1);
+            } else if (currentProject === 'circuit') {
+                warning = ckIssues().msgs.length > 0;
+            }
+            let simulationStatus = null;
+            if (currentProject === 'mq2') {
+                const state = stateMemory.mq2, value = Number(state.simulationValue);
+                const warningThreshold = Number(state.warningThreshold), dangerThreshold = Number(state.dangerThreshold);
+                if ([value, warningThreshold, dangerThreshold].every(Number.isFinite)) {
+                    simulationStatus = value >= dangerThreshold ? 'WARN' : value >= warningThreshold ? 'ACTIVE' : 'READY';
+                }
+            }
+            return { warning, simulationStatus };
+        }
+
         function renderProjectCode() {
             const proj = projectDatabase[currentProject];
             const codeData = proj.generate();
             const wiringData = proj.wiring();
+            const statusContext = generatedStatusContext();
 
-            document.getElementById('code-global').innerHTML = formatCodeSection(codeData.global);
-            document.getElementById('code-setup').innerHTML = formatCodeSection(codeData.setup);
-            document.getElementById('code-loop').innerHTML = formatCodeSection(codeData.loop);
+            document.getElementById('code-global').innerHTML = formatCodeSection(codeData.global, statusContext);
+            document.getElementById('code-setup').innerHTML = formatCodeSection(codeData.setup, statusContext);
+            document.getElementById('code-loop').innerHTML = formatCodeSection(codeData.loop, statusContext);
 
+            renderNamingReference(codeData, statusContext);
             updateLineNumbers();
             document.getElementById('wiring-list').innerHTML = wiringData.map(item => `<li>${item}</li>`).join('');
             updateDiagramBlock();
+        }
+
+        function renderNamingReference(codeData) {
+            const rows = [];
+            const generatedCode = [codeData.global, codeData.setup, codeData.loop].join('\n');
+            const hasCondition = /\b(?:if|else\s+if|switch|while|for)\s*\(|\b(?:bool|boolean)\s+\w+\s*=.*(?:==|!=|<=|>=|\s[<>]\s)|\?[^;]*:/.test(codeData.loop || '');
+            const hasOutput = /\b(?:tone|digitalWrite|analogWrite|setColor|\.write|lcdShow)\s*\(/.test(generatedCode);
+            const defaultStatus = hasCondition || hasOutput ? 'ACTIVE' : 'READY';
+            const addRow = (symbol, detail, status = defaultStatus) => rows.push({ symbol, detail, status });
+            const sensorState = stateMemory[currentProject] || {};
+            const sensorAlarmConflict = ['ldr', 'dht', 'ultra', 'pir', 'mq2'].includes(currentProject) &&
+                sensorAlarmHasPinConflict(currentProject);
+            if (currentProject === 'servo') {
+                const angle = Math.max(0, Math.min(180, parseInt(stateMemory.servo.angle, 10) || 0));
+                addRow('angle', stateMemory.servo.mode === 'manual' ? `${angle}° من 180°` : 'مسح 0°–180°');
+                addRow('servoPercent', stateMemory.servo.mode === 'manual' ? `${Math.floor(angle * 100 / 180)}%` : '0%–100%');
+            } else if (currentProject === 'lcd') {
+                const m = lcd(), screen = m.screens[m.cur] || m.screens[0];
+                if (screen) addRow('lcd', `السطر 1: ${screen.l1 || ''} · السطر 2: ${screen.l2 || ''} · ${m.method === 'i2c' ? 'I2C' : '4-bit'}`);
+            } else if (currentProject === 'ultra') {
+                addRow('distance', `cm · if (distance > 0 && distance <= ${sensorState.alarmThreshold})`);
+            } else if (currentProject === 'pir') {
+                addRow('motion', 'HIGH → MOTION · LOW → NO MOTION');
+            } else if (currentProject === 'mq2') {
+                addRow('gasValue', `ADC 0–1023 · if (gasValue >= ${sensorState.warningThreshold || 400})`);
+                if (sensorState.variant === 'module' && sensorState.useDO) addRow('gasDigital', `DO · HIGH/LOW على D${sensorState.doPin}`);
+            } else if (currentProject === 'dht') {
+                addRow('temperature', `°C · if (temperature >= ${sensorState.alarmThreshold})`);
+                addRow('humidity', '% · قراءة الرطوبة الحالية');
+            } else if (currentProject === 'ldr') {
+                addRow('lightValue', `ADC 0–1023 · if (lightValue >= ${sensorState.alarmThreshold})`);
+            } else if (currentProject === 'rgb') {
+                addRow('setColor(red, green, blue)', 'قيم كل لون من 0 إلى 255');
+            } else if (currentProject === 'button') {
+                addRow('if (buttonState == HIGH)', 'HIGH = غير مضغوط · LED LOW');
+                addRow('if (buttonState == LOW)', 'LOW = مضغوط · LED HIGH');
+            } else if (currentProject === 'keypad') {
+                '123A456B789C*0#D'.split('').forEach(key => addRow(`'${key}'`, `keypad.getKey() → '${key}'`));
+            } else if (currentProject === 'gyro') {
+                addRow('angle', 'زاوية الميل بالدرجات · مطبوعة في Serial Monitor');
+                addRow('tilted', `true إذا |angle| >= ${sensorState.threshold}° · وإلا false`);
+            } else if (currentProject === 'ir-remote') {
+                const s = sensorState;
+                if (s.mode === 'robot') {
+                    [
+                        [s.fwd, 'F · forward()'],
+                        [s.back, 'B · backward()'],
+                        [s.left, 'L · turnLeft()'],
+                        [s.right, 'R · turnRight()'],
+                        [s.stop, 'S · stopMotors()']
+                    ].forEach(([value, action]) => {
+                        const code = rbHex(value);
+                        addRow(code, `if (irValue == ${code}) → ${action}`);
+                    });
+                } else addRow('irValue', 'كود الزر المفكوك؛ اطبعه HEX');
+            } else if (currentProject === 'merge') {
+                const active = mergeInsts();
+                addRow('mergeBuild()', active.length ? `كود موحد · ${active.length} قطعة نشطة` : 'اختر قطعة للدمج');
+            } else if (currentProject === 'link') {
+                const active = lkS().links;
+                addRow('lkBuild()', active.length ? `${active.length} ربطات نشطة` : 'أضف ربطاً لعرض الكود');
+            } else if (currentProject === 'circuit') {
+                const active = ckOn();
+                addRow('ckOn()', active.length ? active.map(id => CK_DEV[id].a).join(' · ') : 'اختر القطع المطلوبة');
+            } else if (currentProject === 'segment' || currentProject === 'shift-reg') {
+                const count = currentProject === 'segment' ? segCount() : shiftCount();
+                if (count === 1) {
+                    addRow('currentDigit', '-1 فارغ · 0–15 معروض');
+                } else {
+                    const wide = count > (numFmt === 'hex' ? 7 : 9);
+                    if (wide) addRow('digits', "الرمز المعروض · if (digits[0] == '9')");
+                    else addRow('value', 'القيمة المعروضة · if (value == 9)');
+                }
+            } else if (currentProject === 'robot-move') {
+                [['F', 'forward()'], ['B', 'backward()'], ['L', 'turnLeft()'], ['R', 'turnRight()'], ['S', 'stopMotors()']]
+                    .forEach(([command, action]) => addRow(`'${command}'`, `command == '${command}' → ${action}`));
+            } else if (currentProject === 'irobs') {
+                addRow('obstacle', `LOW = عائق · HIGH = خالٍ (${sensorState.active || 'LOW'})`);
+            } else if (currentProject === 'pure-random') {
+                addRow('generatedValue', `${sensorState.min}–${sensorState.max}`);
+            } else if (currentProject === 'buzzer') {
+                addRow('buzzerPin', 'خرج النغمة tone()');
+            } else if (currentProject === 'led') {
+                addRow('ledPin', 'خرج PWM · 0–255');
+            } else if (currentProject === 'gear' || currentProject === 'gear-ultra') {
+                addRow(currentProject === 'gear-ultra' ? 'distance' : 'motorSpeed', currentProject === 'gear-ultra' ? `cm · عائق إذا أقل من ${sensorState.th || 20}` : 'سرعة المحرك · 0–255');
+            } else if (currentProject === 'serial-input') {
+                addRow('inputCommand', `تشغيل عند مطابقة "${sensorState.cmdOn}"`);
+            }
+
+            let pinConflicts = [], hardwareWarning = false;
+            if (currentProject === 'merge') {
+                const ownersByPin = {};
+                mergeInsts().forEach(part => mergePins(part).forEach(([name, pin]) => {
+                    if (pin == null || ['undefined', 'null', '?', ''].includes(String(pin).trim().toLowerCase())) {
+                        pinConflicts.push(`${part.name}: ${name} بلا منفذ`);
+                        return;
+                    }
+                    const key = String(pin).trim().toUpperCase();
+                    (ownersByPin[key] = ownersByPin[key] || []).push(part.name);
+                }));
+                Object.entries(ownersByPin).forEach(([pin, owners]) => {
+                    if (owners.length > 1) pinConflicts.push(`${pin}: ${[...new Set(owners)].join('/')}`);
+                });
+            } else if (currentProject === 'link') {
+                pinConflicts = Object.entries(lkUsedPins())
+                    .filter(([, parts]) => parts.length > 1)
+                    .map(([pin, parts]) => `${pin}: ${[...new Set(parts)].join('/')}`);
+            } else if (currentProject === 'circuit') {
+                const issues = ckIssues();
+                hardwareWarning = issues.msgs.length > 0;
+                pinConflicts = issues.msgs.filter(message => /تعارض: المنفذ|لا يوجد منفذ حر/.test(message));
+            }
+            if (sensorAlarmConflict) pinConflicts.push(`D${sensorState.alarmPin}: الحساس/الإنذار`);
+            if (currentProject === 'mq2') {
+                const value = Number(sensorState.simulationValue);
+                const warning = Number(sensorState.warningThreshold);
+                const danger = Number(sensorState.dangerThreshold);
+                if (Number.isFinite(value) && Number.isFinite(warning) && Number.isFinite(danger)) {
+                    rows.forEach(row => {
+                        row.status = value >= danger ? 'WARN' : value >= warning ? 'ACTIVE' : 'READY';
+                    });
+                }
+            }
+            if (pinConflicts.length || sensorAlarmConflict || hardwareWarning) rows.forEach(row => { row.status = 'WARN'; });
+            if (pinConflicts.length) addRow('PIN', [...new Set(pinConflicts)].join(' · '), 'WARN');
+
+            const section = document.getElementById('naming-reference');
+            section.style.display = '';
+            document.getElementById('naming-reference-body').innerHTML = rows.map(row =>
+                `<tr><td class="naming-reference-variable" data-copy-mode="value" tabindex="0"><code>${escapeHtml(row.symbol)}</code></td>` +
+                `<td data-copy-mode="row" tabindex="0">${escapeHtml(row.detail)} <span class="naming-status naming-status-${row.status.toLowerCase()}" aria-label="${row.status}">${row.status}</span></td></tr>`
+            ).join('');
         }
 
         function getRawSectionText(id) {
@@ -2474,6 +2997,31 @@ void selfTest() {
             clipWrite(generateFullCodeString()).then(() => {
                 showToast("📋 تم نسخ الكود متكاملاً!");
             });
+        }
+
+        function copyNamingReference() {
+            const table = document.querySelector('.naming-reference-table');
+            const cleanCell = cell => {
+                const copy = cell.cloneNode(true);
+                copy.querySelectorAll('.naming-status').forEach(status => status.remove());
+                return copy.innerText.replace(/\s+/g, ' ').trim();
+            };
+            const text = Array.from(table.rows).map(row =>
+                Array.from(row.cells).map(cleanCell).join('\t')
+            ).join('\n');
+            clipWrite(text).then(() => showToast('تم النسخ بنجاح!'));
+        }
+
+        function copyNamingCell(cell) {
+            const cleanCell = item => {
+                const copy = item.cloneNode(true);
+                copy.querySelectorAll('.naming-status').forEach(status => status.remove());
+                return copy.innerText.replace(/\s+/g, ' ').trim();
+            };
+            const text = cell.dataset.copyMode === 'value'
+                ? cleanCell(cell)
+                : Array.from(cell.parentElement.cells).map(cleanCell).join('\t');
+            clipWrite(text).then(() => showToast('تم النسخ بنجاح!'));
         }
 
         async function shareFullCode() {
@@ -2807,7 +3355,7 @@ void selfTest() {
                 const pb = (id, t) => `<button class="panel-btn" onclick="kpadApplyPreset('${id}')">${t}</button>`;
                 h += `<div class="input-group"><label>قوالب جاهزة:</label><div class="kp-modes">${pb('calc', '🧮 آلة حاسبة')}${pb('sum', '∑ جمع أرقام')}${pb('collect', '🔢 تجميع أرقام')}${pb('counter', '➕ عدّاد')}</div><div class="reg-hint">الرسمة الكبيرة للوحة موجودة في أعلى الصفحة: اضغط أي زر فيها لتغيير وظيفته.</div></div>`;
             }
-            return h + ['r1', 'r2', 'r3', 'r4', 'c1', 'c2', 'c3', 'c4'].map((k, i) => `<div class="input-group"><label>${i < 4 ? 'منفذ الصف R' + (i + 1) : 'منفذ العمود C' + (i - 3)}:</label><input type="text" value="${stateMemory['keypad'][k]}" oninput="updateState('keypad', '${k}', this.value)"></div>`).join('');
+            return h + ['r1', 'r2', 'r3', 'r4', 'c1', 'c2', 'c3', 'c4'].map((k, i) => `<div class="input-group"><label>${i < 4 ? 'منفذ الصف R' + (i + 1) : 'منفذ العمود C' + (i - 3)}:</label><input type="text" value="${escapeHtml(stateMemory['keypad'][k])}" oninput="updateState('keypad', '${k}', this.value)"></div>`).join('');
         }
         function kpadRefresh() {
             document.getElementById('dynamic-inputs').innerHTML = projectDatabase['keypad'].buildControls();
@@ -3272,6 +3820,19 @@ void pressEquals() {
             if (it) { runPalette(+it.dataset.i); return; }
             if (e.target.id === 'cmd-overlay') closePalette();
             if (e.target.id === 'help-overlay') closeHelp();
+            const namingCell = e.target.closest ? e.target.closest('.naming-reference-table [data-copy-mode]') : null;
+            if (namingCell) {
+                copyNamingCell(namingCell);
+                return;
+            }
+            if (e.target.closest && e.target.closest('#copy-naming-reference')) copyNamingReference();
+        });
+        document.addEventListener('keydown', e => {
+            const namingCell = e.target.closest ? e.target.closest('.naming-reference-table [data-copy-mode]') : null;
+            if (namingCell && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                copyNamingCell(namingCell);
+            }
         });
         document.addEventListener('input', e => { if (e.target.id === 'cmd-input') { palIdx = 0; renderPalette(); } });
 
@@ -3303,7 +3864,7 @@ void pressEquals() {
             const txt = (k, v, lab) => `<div class="input-group"><label>${lab}</label><input type="text" value="${escapeHtml(String(v))}" onchange="kpPwdSet('${k}', this.value)"></div>`;
             return `<div style="border:1px dashed var(--accent);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px">
                 <div style="font-weight:800;font-size:.85rem">🔐 إعدادات كلمة السر</div>
-                <div class="input-group"><label>كلمة السر (أرقام 0–9 أو A–D أو #):</label><input type="text" value="${c.code}" maxlength="9" dir="ltr" style="letter-spacing:3px;text-align:center" onchange="kpPwdSet('code', this.value)"></div>
+                <div class="input-group"><label>كلمة السر (أرقام 0–9 أو A–D أو #):</label><input type="text" value="${escapeHtml(c.code)}" maxlength="9" dir="ltr" style="letter-spacing:3px;text-align:center" onchange="kpPwdSet('code', this.value)"></div>
                 <div class="input-group"><label>عدد الخانات (من 1 إلى 9):</label><select onchange="kpPwdSet('len', this.value)">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<option ${n === c.code.length ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
                 ${num('tries', c.tries, 'عدد المحاولات الخاطئة قبل القفل المؤقت:')}
                 ${num('lock', c.lock, 'مدة القفل المؤقت (ثانية):')}
@@ -3378,8 +3939,8 @@ void kpOnClosed() {
         const SER_NAME = { servo: 'محرك السيرفو', ldr: 'مستشعر الضوء', dht: 'الحرارة والرطوبة', ultra: 'مستشعر المسافة', pir: 'مستشعر الحركة', buzzer: 'الزمور', led: 'التنفس الضوئي', rgb: 'صمام RGB', button: 'الزر والمصباح', 'pure-random': 'التوليد العشوائي', keypad: 'لوحة الأرقام' };
         const SER_ADD = {   // طباعة جاهزة تُضاف عند التشغيل للقطع التي لا تطبع أصلاً
             servo: c => ({ ...c, setup: '  Serial.begin(9600);\n' + c.setup, loop: c.loop.replace('baseServo.write(angle);', 'baseServo.write(angle);\n    Serial.print("Angle: "); Serial.println(angle);') }),
-            buzzer: c => ({ ...c, setup: '  Serial.begin(9600);\n' + c.setup, loop: c.loop.replace(/(tone\(buzzerPin, 440, \d+\);)/, '$1\n  Serial.println("Tone 440 Hz");') }),
-            led: c => ({ ...c, setup: '  Serial.begin(9600);\n' + c.setup, loop: c.loop.replace(/analogWrite\(ledPin, b\);/g, 'analogWrite(ledPin, b); if (b % 51 == 0) Serial.println(b);') }),
+            buzzer: c => ({ ...c, setup: '  Serial.begin(9600);\n' + c.setup, loop: c.loop.replace(/(tone\(buzzerPin, 440, \d+\);)/, '$1\n  Serial.println("Tone 440 Hz");\n  // === FINAL PRINTED OUTPUT (ADDITIVE) ===\n  Serial.println("Final buzzer state: ON");') }),
+            led: c => ({ ...c, setup: '  Serial.begin(9600);\n' + c.setup, loop: c.loop.replace(/analogWrite\(ledPin, b\);/g, 'analogWrite(ledPin, b); if (b % 51 == 0) Serial.println(b);') + '\n  // === FINAL PRINTED OUTPUT (ADDITIVE) ===\n  Serial.println("Final LED state: OFF (PWM 0)");' }),
             rgb: c => ({ ...c, setup: '  Serial.begin(9600);\n' + c.setup, loop: c.loop.replace('setColor(255, 0, 0);', 'setColor(255, 0, 0); Serial.println("Red");').replace('setColor(0, 255, 0);', 'setColor(0, 255, 0); Serial.println("Green");') }),
             button: c => ({ global: c.global + '\nint lastBtnState = HIGH;', setup: '  Serial.begin(9600);\n' + c.setup, loop: c.loop.replace('state = digitalRead(btnPin);', 'state = digitalRead(btnPin);\n  if (state != lastBtnState) { Serial.println(state == LOW ? "Pressed" : "Released"); lastBtnState = state; }') })
         };
@@ -3497,8 +4058,8 @@ void kpOnClosed() {
         stateMemory['ir-remote'] = { pin: '4', mode: 'robot', fwd: '0x18', back: '0x52', left: '0x8', right: '0x5A', stop: '0x1C' };
         stateMemory['robot-move'] = { cmdMs: '0' };
 
-        const rbIn = (proj, key, label, type = 'text') => `<div class="input-group"><label>${label}</label><input type="${type}" value="${stateMemory[proj][key]}" oninput="updateState('${proj}','${key}',this.value)"></div>`;
-        const rbSel = (proj, key, label, opts) => `<div class="input-group"><label>${label}</label><select onchange="rbSet('${proj}','${key}',this.value)">${opts.map(([v, t]) => `<option value="${v}" ${stateMemory[proj][key] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+        const rbIn = (proj, key, label, type = 'text') => `<div class="input-group"><label>${escapeHtml(label)}</label><input type="${escapeHtml(type)}" value="${escapeHtml(stateMemory[proj][key])}" oninput="updateState('${proj}','${key}',this.value)"></div>`;
+        const rbSel = (proj, key, label, opts) => `<div class="input-group"><label>${escapeHtml(label)}</label><select onchange="rbSet('${proj}','${key}',this.value)">${opts.map(([v, t]) => `<option value="${escapeHtml(v)}" ${stateMemory[proj][key] === v ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select></div>`;
         function rbSet(proj, key, v) {
             stateMemory[proj][key] = v;
             document.getElementById('dynamic-inputs').innerHTML = projectDatabase[proj].buildControls();
@@ -3713,22 +4274,23 @@ void kpOnClosed() {
                 const s = stateMemory['ir-remote'], robot = s.mode === 'robot';
                 const read = [
                     `  if (IrReceiver.decode()) {`,
+                    `    const uint16_t irValue = IrReceiver.decodedIRData.command;`,
                     `    IrReceiver.printIRResultShort(&Serial);   // البروتوكول والعنوان والأمر`,
                     `    Serial.print("Command = 0x");`,
-                    `    Serial.println(IrReceiver.decodedIRData.command, HEX);`,
+                    `    Serial.println(irValue, HEX);`,
                     `    IrReceiver.resume();   // جاهز للإشارة التالية`,
                     `  }`
                 ];
                 const drive = [
                     `  if (IrReceiver.decode()) {`,
-                    `    uint16_t cmd = IrReceiver.decodedIRData.command;`,
+                    `    const uint16_t irValue = IrReceiver.decodedIRData.command;`,
                     `    Serial.print("Command = 0x");`,
-                    `    Serial.println(cmd, HEX);`,
-                    `    if      (cmd == ${rbHex(s.fwd)})   forward();`,
-                    `    else if (cmd == ${rbHex(s.back)})  backward();`,
-                    `    else if (cmd == ${rbHex(s.left)})  turnLeft();`,
-                    `    else if (cmd == ${rbHex(s.right)}) turnRight();`,
-                    `    else if (cmd == ${rbHex(s.stop)})  stopMotors();`,
+                    `    Serial.println(irValue, HEX);`,
+                    `    if      (irValue == ${rbHex(s.fwd)})   forward();`,
+                    `    else if (irValue == ${rbHex(s.back)})  backward();`,
+                    `    else if (irValue == ${rbHex(s.left)})  turnLeft();`,
+                    `    else if (irValue == ${rbHex(s.right)}) turnRight();`,
+                    `    else if (irValue == ${rbHex(s.stop)})  stopMotors();`,
                     `    IrReceiver.resume();   // جاهز للإشارة التالية`,
                     `  }`
                 ];
@@ -3738,6 +4300,28 @@ void kpOnClosed() {
                     loop: (robot ? drive : read).join('\n')
                 };
             }
+        };
+
+        projectDatabase.gyro = {
+            title: 'حساس الميل MPU6050',
+            panelName: '🧭 تحكم زاوية الميل',
+            note: 'زاوية الميل محسوبة من مقياس التسارع داخل MPU6050. يتطلب مكتبات Adafruit MPU6050 وAdafruit Unified Sensor.',
+            imageUrl: '', hasImage: false,
+            setupTitle: '⚙️ تهيئة حساس MPU6050 وSerial',
+            loopTitle: '🔄 قراءة زاوية الميل وحالة الانقلاب',
+            wiring: () => [
+                '• VCC → 5V ، GND → GND.',
+                '• SDA → A4 ، SCL → A5 على Arduino Uno.',
+                '• ثبّت Adafruit MPU6050 وAdafruit Unified Sensor من Library Manager.'
+            ],
+            buildControls: () => `
+                <div class="input-group"><label>عتبة الميل (درجة):</label><input type="number" min="1" max="90" value="${escapeHtml(stateMemory.gyro.threshold)}" oninput="updateState('gyro', 'threshold', this.value)"></div>
+                <div class="input-group"><label>فترة القراءة (ms):</label><input type="number" min="20" value="${escapeHtml(stateMemory.gyro.delay)}" oninput="updateState('gyro', 'delay', this.value)"></div>`,
+            generate: () => ({
+                global: `#include <Wire.h>\n#include <Adafruit_MPU6050.h>\n#include <Adafruit_Sensor.h>\n#include <math.h>\n\nAdafruit_MPU6050 mpu;\nconst float tiltThreshold = ${Math.max(1, Math.min(90, parseFloat(stateMemory.gyro.threshold) || 30))};`,
+                setup: `  Serial.begin(9600);\n  Wire.begin();\n  if (!mpu.begin()) {\n    Serial.println("MPU6050 not found");\n    while (true) { delay(10); }\n  }`,
+                loop: `  sensors_event_t accel, gyro, temp;\n  mpu.getEvent(&accel, &gyro, &temp);\n  const float angle = atan2(accel.acceleration.y, accel.acceleration.z) * 180.0 / PI;\n  const bool tilted = fabs(angle) >= tiltThreshold;\n  Serial.print("angle="); Serial.print(angle); Serial.print(" deg, tilted=");\n  Serial.println(tilted ? "true" : "false");\n  delay(${Math.max(20, parseInt(stateMemory.gyro.delay, 10) || 200)});`
+            })
         };
 
         // ---- 5) حركة الروبوت بأوامر السيريال ----
@@ -4443,7 +5027,7 @@ void kpOnClosed() {
         function controls(id) {
             const q = qty(id), mx = MERGE_MAXQ[id] || 8, W = MERGE_WIRES[id].w;
             let h = `<div class="input-group" style="border-top:1px dashed var(--border);padding-top:10px"><label>🔢 عدد القطع المستخدمة (${part(id).name}):</label><div>${qStep(q, `pgStep('${id}',-1)`, `pgStep('${id}',1)`, `pgStep('${id}',(parseInt(this.value)||1)-${q})`)}</div>${mx <= 1 ? '' : '<div class="reg-hint">كل قطعة إضافية تأخذ منافذ حرة تلقائياً وتقدر تغيّرها هنا.</div>'}</div>`;
-            for (let k = 2; k <= q; k++) W.forEach(([f, l]) => { h += `<div class="input-group"><label>القطعة ${k} — ${l}:</label><input type="text" value="${st(id, k)[f]}" oninput="pgPin('${id}',${k},'${f}',this.value)"></div>`; });
+            for (let k = 2; k <= q; k++) W.forEach(([f, l]) => { h += `<div class="input-group"><label>القطعة ${k} — ${escapeHtml(l)}:</label><input type="text" value="${escapeHtml(st(id, k)[f])}" oninput="pgPin('${id}',${k},'${f}',this.value)"></div>`; });
             return h;
         }
         IDS.forEach(id => {
@@ -4451,23 +5035,15 @@ void kpOnClosed() {
             pr.buildControls = function () { return controls(id) + b0.apply(this, arguments); };
             pr.generate = function () {
                 const q = qty(id); if (q === 1) return g0.apply(this, arguments);
-                const out = { global: [], setup: [], loop: [] }, inc = [];
+                const parts = [];
                 for (let k = 1; k <= q; k++) {
-                    const g = withSt(id, k, () => g0.apply(this, arguments)), sfx = '_' + id + k, ren = {};
-                    if (k > 1) P.names.concat(MERGE_LOCALS[id] || []).forEach(n => ren[n] = n + sfx);
-                    const fix = l => Object.keys(ren).reduce((x, n) => x.replace(new RegExp('\\b' + n + '\\b', 'g'), ren[n]), l);
-                    ['global', 'setup', 'loop'].forEach(sec => {
-                        const lines = ['  // ===== القطعة ' + k + ' =====']; if (sec === 'global') lines[0] = '// ===== القطعة ' + k + ' =====';
-                        g[sec].split('\n').forEach(l => {
-                            if (/^#include/.test(l.trim())) { if (!inc.includes(l.trim())) inc.push(l.trim()); return; }
-                            if (k > 1 && l.trim() === 'Serial.begin(9600);') return;
-                            if (!l.trim() && lines.length === 1) return;
-                            lines.push(fix(l));
-                        });
-                        out[sec].push(lines.join('\n'));
+                    parts.push({
+                        id, k, name: P.name + (q > 1 ? ' #' + k : ''), names: P.names,
+                        pins: () => P.pins(st(id, k)),
+                        generate: () => withSt(id, k, () => g0.apply(this, arguments))
                     });
                 }
-                return { global: (inc.length ? inc.join('\n') + '\n\n' : '') + out.global.join('\n\n'), setup: out.setup.join('\n\n'), loop: out.loop.join('\n\n') };
+                return combineGeneratedParts(parts);
             };
             pr.wiring = function () {
                 const l = w0.apply(this, arguments), q = qty(id), W = MERGE_WIRES[id]; if (q === 1 || !Array.isArray(l)) return l;
@@ -4498,7 +5074,7 @@ void kpOnClosed() {
             pr.generate = function () { const g = g0.apply(this, arguments); if (!g || !nx().length) return g; const o = {}; for (const k in g) o[k] = patch(g[k]); return o; };
             pr.buildControls = function () {
                 const h = b0.apply(this, arguments); if (!nx().length || !h.includes('ixMot(')) return h;
-                return h + nx().map(i => `<div class="input-group" style="border-top:1px dashed var(--border);padding-top:10px"><label>المحرك ${i} (سائق L293D إضافي) — منفذ التفعيل PWM ~ :</label><input type="text" value="${exOf(i).en}" oninput="pgEx(${i},'en',this.value)"></div><div class="input-group"><label>المحرك ${i} — IN الأول:</label><input type="text" value="${exOf(i).a}" oninput="pgEx(${i},'a',this.value)"></div><div class="input-group"><label>المحرك ${i} — IN الثاني:</label><input type="text" value="${exOf(i).b}" oninput="pgEx(${i},'b',this.value)"></div>`).join('');
+                return h + nx().map(i => `<div class="input-group" style="border-top:1px dashed var(--border);padding-top:10px"><label>المحرك ${i} (سائق L293D إضافي) — منفذ التفعيل PWM ~ :</label><input type="text" value="${escapeHtml(exOf(i).en)}" oninput="pgEx(${i},'en',this.value)"></div><div class="input-group"><label>المحرك ${i} — IN الأول:</label><input type="text" value="${escapeHtml(exOf(i).a)}" oninput="pgEx(${i},'a',this.value)"></div><div class="input-group"><label>المحرك ${i} — IN الثاني:</label><input type="text" value="${escapeHtml(exOf(i).b)}" oninput="pgEx(${i},'b',this.value)"></div>`).join('');
             };
             pr.wiring = function () {
                 const l = w0.apply(this, arguments); if (!Array.isArray(l) || !nx().length) return l;

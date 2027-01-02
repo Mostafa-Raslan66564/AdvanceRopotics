@@ -6,9 +6,13 @@
                 ? `  if (${condition}) { tone(alarmPin, 1000); } else { noTone(alarmPin); }`
                 : `  digitalWrite(alarmPin, (${condition}) ? HIGH : LOW);`;
             const loop = sketch.loop || '';
+            const outputIndex = loop.lastIndexOf('  // === FINAL PRINTED OUTPUT (ADDITIVE) ===');
             const delayIndex = loop.lastIndexOf('  delay(');
-            const alarmLoop = delayIndex >= 0
-                ? loop.slice(0, delayIndex) + alarm + '\n' + loop.slice(delayIndex)
+            const finalAlarm = `  Serial.print("Final alarm state: "); Serial.println((${condition}) ? "ON" : "OFF");`;
+            const insertIndex = outputIndex >= 0 ? outputIndex : delayIndex;
+            const alarmLoop = insertIndex >= 0
+                ? loop.slice(0, insertIndex) + alarm + '\n' +
+                    (outputIndex >= 0 ? finalAlarm + '\n' : '') + loop.slice(insertIndex)
                 : loop + (loop && !loop.endsWith('\n') ? '\n' : '') + alarm;
             return {
                 ...sketch,
@@ -41,9 +45,10 @@
                 '  if (now - lastSampleMs >= sampleIntervalMs) {',
                 '    lastSampleMs = now;',
                 '    const int gasRaw = analogRead(mq2AnalogPin);',
+                '    const int gasValue = gasRaw;',
                 '    Serial.print("MQ-2 raw ADC (not ppm): ");',
                 '    Serial.println(gasRaw);',
-                ...(hasDO ? ['    const bool digitalAlarm = digitalRead(mq2DigitalPin) == LOW;', '    Serial.print("DO threshold: ");', '    Serial.println(digitalAlarm ? "triggered" : "clear");'] : []),
+                ...(hasDO ? ['    const bool digitalAlarm = digitalRead(mq2DigitalPin) == LOW;', '    const bool gasDigital = digitalAlarm;', '    Serial.print("DO threshold: ");', '    Serial.println(digitalAlarm ? "triggered" : "clear");'] : []),
                 '    if (gasRaw >= dangerThreshold) {',
                 '      Serial.println("DANGER");',
                 '    } else if (gasRaw >= warningThreshold) {',
@@ -56,6 +61,10 @@
                     : alarmMode === 'led'
                         ? ['    digitalWrite(alarmPin, gasRaw >= dangerThreshold ? HIGH : LOW);']
                         : []),
+                '    // === FINAL PRINTED OUTPUT (ADDITIVE) ===',
+                '    Serial.print("Final gasValue: "); Serial.println(gasValue);',
+                ...(hasDO ? ['    Serial.print("Final gasDigital: "); Serial.println(gasDigital ? "triggered (LOW)" : "clear (HIGH)");'] : []),
+                ...(alarmMode === 'off' ? [] : ['    Serial.print("Final alarm state: "); Serial.println(gasValue >= dangerThreshold ? "ON" : "OFF");']),
                 '  }'
             ].join('\n');
             const wiringNote = moduleVariant
